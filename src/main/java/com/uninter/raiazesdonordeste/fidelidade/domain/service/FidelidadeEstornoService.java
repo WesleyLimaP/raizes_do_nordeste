@@ -42,6 +42,7 @@ public class FidelidadeEstornoService {
 
         long saldo = conta.getPontosAcumulados() == null ? 0 : conta.getPontosAcumulados();
         long pontosEstornados = Math.min(saldo, credito.getQuantidade());
+        if (pontosEstornados <= 0) return;
         conta.setPontosAcumulados(saldo - pontosEstornados);
         contas.save(conta);
 
