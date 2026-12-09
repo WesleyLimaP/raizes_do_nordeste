@@ -70,6 +70,7 @@ public class PedidoService {
         Pedido pedido = pedidoMapper.toEntity(request);
         pedido.setStatus(StatusPedido.CRIADO);
         pedido = pedidoRepository.save(pedido);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PEDIDO_CRIADO", "Pedido", "pedidoId=" + pedido.getId() + ", clienteId=" + pedido.getClienteId() + ", unidadeId=" + pedido.getUnidadeId(), null));
         return pedidoMapper.toModel(pedido);
     }
 
@@ -83,6 +84,7 @@ public class PedidoService {
         pedido.setDataHora(request.dataHora());
         pedido.setClienteId(request.clienteId());
         pedido.setUnidadeId(request.unidadeId());
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PEDIDO_ATUALIZADO", "Pedido", "pedidoId=" + pedido.getId(), null));
         return pedidoMapper.toModel(pedido);
     }
 
@@ -152,6 +154,7 @@ public class PedidoService {
             throw new IllegalStateException("Somente pedidos CRIADO podem ser excluidos; use cancelamento para preservar o historico");
         }
         pedidoRepository.deleteById(id);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PEDIDO_EXCLUIDO", "Pedido", "pedidoId=" + id, null));
     }
 
     @Transactional(readOnly = true)
