@@ -20,5 +20,8 @@ public class Pagamento {
     private String status;
     private String getwayExterno;
     private String referencialExterna;
+    private String stripePaymentIntentId;
+    private String ultimoEventoStripe;
+    private String motivoFalha;
     private Date dataHoraAtualizacao;
 }
