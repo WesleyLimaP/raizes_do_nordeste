@@ -17,5 +17,9 @@ public interface EstoqueRepository extends JpaRepository<Estoque, Long> {
     @Query("select e from Estoque e where e.unidadeId = :unidadeId and e.produtoId = :produtoId")
     Optional<Estoque> findForUpdate(@Param("unidadeId") Long unidadeId, @Param("produtoId") Long produtoId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Estoque e where e.id = :id")
+    Optional<Estoque> findForUpdateById(@Param("id") Long id);
+
     List<Estoque> findByUnidadeId(Long unidadeId);
 }
