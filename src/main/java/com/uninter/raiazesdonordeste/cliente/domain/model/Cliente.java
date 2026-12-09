@@ -16,6 +16,7 @@ public class Cliente {
     private String nome;
     private String email;
     private LocalDate dataNascimento;
+    private String perfil;
     @Convert(converter = CpfEncryptionConverter.class)
     @Column(name = "cpf", length = 250, nullable = false)
     private String cpf;

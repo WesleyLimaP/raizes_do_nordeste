@@ -1,47 +1,47 @@
 # Fidelidade e relatórios de vendas
 
-## Regras
+## Relatórios de vendas
 
-| Regra | Implementação |
-|---|---|
-| RN-01 | Pontos são processados no evento de pedido entregue. |
-| RN-02 | Um crédito de 1 ponto por pedido entregue. |
-| RN-03 | Saldo limitado a 100; no teto não há movimento. |
-| RN-04 | `SEM_CLASSE` 0–49, `PRATA` 50–99, `OURO` 100. |
-| RN-05 | Pontos não são debitados por resgate. |
-| RN-06 | Job diário e expiração preguiçosa após quatro meses completos. |
-| RN-07 | Campanhas têm classe mínima, vigência, ativo e desconto até 50%. |
-| RN-08 | Maior desconto entre classe e campanha, sem acumular. |
-| RN-09 | Valores são congelados em `AGUARDANDO_PAGAMENTO`; Stripe usa o total congelado. |
-| RN-10 | Índice único parcial impede crédito duplicado por pedido. |
-| RN-11 | Movimentos são o livro-razão do saldo. |
-| RN-12 | Venda é pedido `ENTREGUE`, pela data/hora de entrega. |
-| RN-13 | Campanhas exigem consentimento MARKETING vigente. |
-| RN-14 | Descontos, classes e expirações publicam auditoria sem dados pessoais. |
+Todos os endpoints abaixo usam dataInicio/dataFim obrigatórios (período inclusivo, máximo de 366 dias), filtros opcionais de unidade, região, canal, produto e categoria, e consideram somente pedidos ENTREGUE pela data/hora de entrega:
 
-## Endpoints
+- GET /relatorios/vendas/resumo: bruto, descontos, líquido, pedidos, ticket médio e itens.
+- GET /relatorios/vendas/por-unidade: pedidos e líquido por unidade.
+- GET /relatorios/vendas/por-regiao: pedidos e líquido por região.
+- GET /relatorios/vendas/produtos-mais-vendidos?limite=10: quantidade e faturamento por produto, com limite entre 1 e 100.
+- GET /relatorios/vendas/por-categoria: quantidade e faturamento por categoria.
+- GET /relatorios/vendas/por-canal: pedidos e líquido por canal.
+- GET /relatorios/vendas/evolucao?agrupamento=DIA: evolução por dia, semana ou mês.
+- GET /relatorios/vendas/por-hora: distribuição por hora da entrega.
+- GET /relatorios/vendas/fidelidade: clientes com conta, pedidos com desconto de fidelidade, descontos e pontos creditados.
 
-`GET /clientes/{id}/conta-fidelidade` retorna pontos, classe, desconto atual, próxima classe, pontos faltantes, última compra, expiração quando aplicável e campanhas elegíveis.
+O resumo financeiro agrega pedidos separadamente dos itens, evitando multiplicar subtotal/total quando um pedido possui vários produtos. Filtros de produto e categoria usam existência do item nos indicadores financeiros e filtragem direta nos rankings de produtos/categorias.
 
-Os endpoints de vendas usam período inclusivo obrigatório (`dataInicio`, `dataFim`, máximo de 366 dias), além de filtros opcionais de unidade, região, canal, produto e categoria:
+## Regras de fidelidade
 
-- `GET /relatorios/vendas/resumo`
-- `GET /relatorios/vendas/por-unidade`
-- `GET /relatorios/vendas/por-regiao`
-- `GET /relatorios/vendas/produtos-mais-vendidos?limite=10`
-- `GET /relatorios/vendas/por-categoria`
-- `GET /relatorios/vendas/por-canal`
-- `GET /relatorios/vendas/evolucao?agrupamento=DIA`
-- `GET /relatorios/vendas/por-hora`
-- `GET /relatorios/vendas/fidelidade`
+RN-01 a RN-14 permanecem implementadas conforme as regras do estudo: crédito na entrega, limite de saldo, classes, expiração, campanhas, maior desconto sem acumulação, consentimento, auditoria e livro-razão.
 
-Exemplo de resumo: `{ "totalBruto": 100.00, "descontos": 5.00, "totalLiquido": 95.00, "pedidos": 2, "ticketMedio": 47.50, "itensVendidos": 3 }`.
+Campanhas também aceitam idadeMinima, idadeMaxima e perfilCliente. A elegibilidade exige todos os critérios informados, além de classe, vigência, status ativo e consentimento.
 
-## Migrations
+## Tratamento de falhas Stripe
 
-- `V0025__allow_system_auditoria.sql`: permite auditoria de ações do sistema sem usuário.
-- `V0026__fidelity_sales_fields.sql`: saldo, versão, última compra, movimentos idempotentes, campanhas, valores congelados e índices de venda.
+São tratados checkout.session.completed, pagamentos assíncronos aprovados/recusados, sessão expirada, payment_intent.payment_failed e charge.refunded. Eventos repetidos são idempotentes; falhas permitem nova tentativa; eventos atrasados não rebaixam pagamentos aprovados ou estornados.
 
-## Decisões e pendências
+## Pendências fora deste módulo
 
-Foi mantido `Double` nos DTOs legados de campanha para compatibilidade de API; o cálculo do desconto usa `BigDecimal`. O vínculo legado de campanhas por cliente continua no schema, mas a elegibilidade nova usa classe, vigência, ativo e consentimento. O controle de acesso por papel (matriz versus própria unidade) será ligado quando a segurança existir. Consultas agregadas de relatório e webhook de pagamentos falhos ainda precisam de cobertura/integração dedicada.
+- Controle de acesso por papel e por unidade.
+- Cobertura de integração para agregações de relatório.
+- Cobertura de integração para webhook de pagamentos.
+- Testes de carga e observabilidade de produção.
+
+## Perfis funcionais
+
+O enum PerfilUsuario centraliza os perfis previstos para a futura autenticação e autorização:
+
+- ADMIN: administração global do sistema;
+- GERENTE: gestão de uma unidade;
+- ATENDENTE: atendimento e operação de pedidos;
+- COZINHEIRO: preparação e atualização da produção;
+- ESTOQUISTA: controle de estoque e movimentações;
+- CLIENTE: consulta de cardápio, pedidos, pagamentos e fidelidade.
+
+Papel continua persistido com a coluna textual existente. O método getPerfil() converte o valor persistido para o enum, e getAuthority() produz o formato ROLE_ usado pelo Spring Security. Os dados de desenvolvimento também foram ampliados com COZINHEIRO e ESTOQUISTA.

@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Data;
+
 import java.time.LocalDate;
 
 @Data
@@ -25,4 +26,7 @@ public class CampanhaFidelidade {
     private LocalDate dataInicio;
     private LocalDate dataFim;
     private boolean ativa;
+    private Integer idadeMinima;
+    private Integer idadeMaxima;
+    private String perfilCliente;
 }

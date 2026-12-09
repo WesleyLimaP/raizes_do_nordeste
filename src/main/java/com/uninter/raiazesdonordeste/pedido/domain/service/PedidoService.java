@@ -20,6 +20,8 @@ import com.uninter.raiazesdonordeste.pedido.domain.model.Pedido;
 import com.uninter.raiazesdonordeste.pedido.domain.model.StatusPedido;
 import com.uninter.raiazesdonordeste.pedido.domain.repository.PedidoRepository;
 import com.uninter.raiazesdonordeste.pedido.exceptions.PedidoNotFoundException;
+import com.uninter.raiazesdonordeste.unidade.domain.repository.UnidadeRepository;
+import com.uninter.raiazesdonordeste.unidade.exceptions.UnidadeNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,15 +36,17 @@ public class PedidoService {
     private final PedidoRepository pedidoRepository;
     private final CardapioRepository cardapioRepository;
     private final ClienteRepository clienteRepository;
+    private final UnidadeRepository unidadeRepository;
     private final PedidoMapper pedidoMapper;
     private final ItemPedidoMapper itemPedidoMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final ContaFidelidadeFacade contaFidelidadeFacade;
 
-    public PedidoService(PedidoRepository pedidoRepository, CardapioRepository cardapioRepository, ClienteRepository clienteRepository, PedidoMapper pedidoMapper, ItemPedidoMapper itemPedidoMapper, ApplicationEventPublisher eventPublisher, ContaFidelidadeFacade contaFidelidadeFacade) {
+    public PedidoService(PedidoRepository pedidoRepository, CardapioRepository cardapioRepository, ClienteRepository clienteRepository, UnidadeRepository unidadeRepository, PedidoMapper pedidoMapper, ItemPedidoMapper itemPedidoMapper, ApplicationEventPublisher eventPublisher, ContaFidelidadeFacade contaFidelidadeFacade) {
         this.pedidoRepository = pedidoRepository;
         this.cardapioRepository = cardapioRepository;
         this.clienteRepository = clienteRepository;
+        this.unidadeRepository = unidadeRepository;
         this.pedidoMapper = pedidoMapper;
         this.itemPedidoMapper = itemPedidoMapper;
         this.eventPublisher = eventPublisher;
@@ -62,26 +66,34 @@ public class PedidoService {
     @Transactional
     public PedidoMaxDto save(PedidoPostDto request) {
         getClienteOrElseThrow(request.clienteId());
+        getUnidadeOrElseThrow(request.unidadeId());
         Pedido pedido = pedidoMapper.toEntity(request);
         pedido.setStatus(StatusPedido.CRIADO);
         pedido = pedidoRepository.save(pedido);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PEDIDO_CRIADO", "Pedido", "pedidoId=" + pedido.getId() + ", clienteId=" + pedido.getClienteId() + ", unidadeId=" + pedido.getUnidadeId(), null));
         return pedidoMapper.toModel(pedido);
     }
 
     @Transactional
     public PedidoMaxDto update(Long id, PedidoUpdateDto request) {
         Pedido pedido = getPedidoOrElseThrow(id);
+        ensurePedidoPodeSerEditado(pedido);
         getClienteOrElseThrow(request.clienteId());
+        getUnidadeOrElseThrow(request.unidadeId());
         pedido.setCanal(request.canal());
         pedido.setDataHora(request.dataHora());
         pedido.setClienteId(request.clienteId());
         pedido.setUnidadeId(request.unidadeId());
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PEDIDO_ATUALIZADO", "Pedido", "pedidoId=" + pedido.getId(), null));
         return pedidoMapper.toModel(pedido);
     }
 
     @Transactional
     public PedidoMaxDto aguardarPagamento(Long id) {
         Pedido pedido = getPedidoOrElseThrow(id);
+        if (pedidoRepository.findItemsByPedidoId(id).isEmpty()) {
+            throw new IllegalStateException("Pedido nao possui itens e nao pode aguardar pagamento");
+        }
         if (pedido.getSubtotal() == null || pedido.getValorTotal() == null || pedido.getValorTotal().signum() == 0) congelarValores(pedido);
         pedido.setEventPublisher(eventPublisher);
         pedido.aguardarPagamento();
@@ -137,8 +149,12 @@ public class PedidoService {
 
     @Transactional
     public void delete(Long id) {
-        getPedidoOrElseThrow(id);
+        Pedido pedido = getPedidoOrElseThrow(id);
+        if (pedido.getStatus() != StatusPedido.CRIADO) {
+            throw new IllegalStateException("Somente pedidos CRIADO podem ser excluidos; use cancelamento para preservar o historico");
+        }
         pedidoRepository.deleteById(id);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PEDIDO_EXCLUIDO", "Pedido", "pedidoId=" + id, null));
     }
 
     @Transactional(readOnly = true)
@@ -201,9 +217,21 @@ public class PedidoService {
                         "Produto nao esta disponivel no cardapio da unidade do pedido: " + produtoId));
     }
 
+    private void ensurePedidoPodeSerEditado(Pedido pedido) {
+        if (pedido.getStatus() != StatusPedido.CRIADO) {
+            throw new IllegalStateException("Pedido so pode ser alterado enquanto estiver CRIADO");
+        }
+    }
+
     private void ensureItemsCanBeChanged(Pedido pedido) {
         if (pedido.getStatus() != StatusPedido.CRIADO) {
             throw new IllegalStateException("Itens do pedido so podem ser alterados enquanto o pedido estiver CRIADO");
+        }
+    }
+
+    private void getUnidadeOrElseThrow(Long unidadeId) {
+        if (!unidadeRepository.existsById(unidadeId)) {
+            throw new UnidadeNotFoundException("Unidade nao encontrada com id: " + unidadeId);
         }
     }
 

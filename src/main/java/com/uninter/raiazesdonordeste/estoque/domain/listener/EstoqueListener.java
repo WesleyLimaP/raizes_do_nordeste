@@ -21,9 +21,8 @@ public class EstoqueListener {
     }
 
     @EventListener
-    public void criarEstoque(CardapioItemCriadoEvent event){
+    public void criarEstoque(CardapioItemCriadoEvent event) {
         estoqueService.criarEstoque(event.unidadeId(), event.produtoId());
-
     }
 
     @EventListener
@@ -37,8 +36,9 @@ public class EstoqueListener {
             estoqueService.baixarQuantidade(
                     pedido.getUnidadeId(),
                     item.getProduto().getId(),
-                    item.getQuantidade());
+                    item.getQuantidade(),
+                    pedido.getId(),
+                    "PEDIDO_CONFIRMADO");
         }
     }
-
 }

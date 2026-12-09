@@ -3,6 +3,7 @@ package com.uninter.raiazesdonordeste.estoque.api.controller;
 import com.uninter.raiazesdonordeste.estoque.api.model.dto.EstoqueMovimentacaoDto;
 import com.uninter.raiazesdonordeste.estoque.api.model.dto.response.EstoqueMaxDto;
 import com.uninter.raiazesdonordeste.estoque.api.model.dto.response.EstoqueResumoDto;
+import com.uninter.raiazesdonordeste.estoque.api.model.dto.response.EstoqueMovimentacaoResumoDto;
 import com.uninter.raiazesdonordeste.estoque.domain.service.EstoqueService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +28,16 @@ public class EstoqueController {
     public ResponseEntity<EstoqueMaxDto> findById(@PathVariable Long id) {
         var estoqueDto = estoqueService.findById(id);
         return ResponseEntity.ok(estoqueDto);
+    }
+
+    @GetMapping("/movimentacoes")
+    public ResponseEntity<List<EstoqueMovimentacaoResumoDto>> findMovimentacoes() {
+        return ResponseEntity.ok(estoqueService.findMovimentacoes());
+    }
+
+    @GetMapping("/movimentacoes/pedidos/{pedidoId}")
+    public ResponseEntity<List<EstoqueMovimentacaoResumoDto>> findMovimentacoesPorPedido(@PathVariable Long pedidoId) {
+        return ResponseEntity.ok(estoqueService.findMovimentacoesPorPedido(pedidoId));
     }
 
     @GetMapping("/unidades/{unidadeId}/produtos/{produtoId}")

@@ -11,6 +11,7 @@ import com.uninter.raiazesdonordeste.usuario.api.app.UsuarioFacade;
 import com.uninter.raiazesdonordeste.usuario.api.app.dto.share.UsuarioUnidadeDto;
 import com.uninter.raiazesdonordeste.usuario.exceptions.UsuarioNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +27,8 @@ public class UnidadeService {
     private CardapioFacade cardapioFacade;
     @Autowired
     private UsuarioFacade usuarioFacade;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<UnidadeResumoDto> findAll() {
@@ -43,6 +46,7 @@ public class UnidadeService {
     public UnidadeMaxDto save(UnidadePostDto unidadePostDto) {
         var unidade = unidadeMapper.toEntity(unidadePostDto);
         unidade = unidadeRepository.save(unidade);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("UNIDADE_CRIADA", "Unidade", "unidadeId=" + unidade.getId(), null));
         return unidadeMapper.toModel(unidade);
     }
 
@@ -51,6 +55,7 @@ public class UnidadeService {
         var unidade = getUnidadeOrElseThrow(id);
         unidadeMapper.update(unidade, unidadeUpdateDto);
         unidade = unidadeRepository.save(unidade);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("UNIDADE_ATUALIZADA", "Unidade", "unidadeId=" + unidade.getId(), null));
         return unidadeMapper.toModel(unidade);
     }
 
@@ -58,6 +63,7 @@ public class UnidadeService {
     public void delete(Long id) {
         getUnidadeOrElseThrow(id);
         unidadeRepository.deleteById(id);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("UNIDADE_EXCLUIDA", "Unidade", "unidadeId=" + id, null));
     }
 
 

@@ -19,6 +19,9 @@ public class Estoque {
     private Long produtoId;
     private Long unidadeId;
 
+    @Version
+    private Long version;
+
     public Estoque(int quantidadeAtual, int quantidadeMinima, Long unidadeId, Long produtoId) {
         this.quantidadeAtual = quantidadeAtual;
         this.quantidadeMinima = quantidadeMinima;

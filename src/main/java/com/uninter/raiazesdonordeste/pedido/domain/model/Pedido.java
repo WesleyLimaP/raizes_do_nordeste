@@ -41,6 +41,10 @@ public class Pedido {
         publicarTransicao(StatusPedido.CANCELADO,
                 new PedidoCanceladoEvent(id, motivo == null || motivo.isBlank() ? "Nao informado" : motivo, "MANUAL"));
     }
+    public void estornar(String motivo) {
+        publicarTransicao(StatusPedido.ESTORNADO,
+                new PedidoEstornadoEvent(id, motivo == null || motivo.isBlank() ? "Pagamento estornado" : motivo, "STRIPE"));
+    }
     public void entregar() { publicarTransicao(StatusPedido.ENTREGUE, new PedidoEntregueEvent(id, clienteId, LocalDateTime.now())); }
 
     @Transient

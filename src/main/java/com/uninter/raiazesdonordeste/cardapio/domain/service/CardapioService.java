@@ -65,6 +65,7 @@ public class CardapioService {
         Cardapio cardapio = cardapioMapper.toEntity(request);
         var unidade = unidadeFacade.findById(request.getUnidadeId()).orElseThrow(() -> new UnidadeNotFoundException("unidade de id: "+request.getUnidadeId() + " não encontrada"));
         cardapio = cardapioRepository.save(cardapio);
+        eventPublisher.publishEvent(new AuditoriaEvent("CARDAPIO_CRIADO", "Cardapio", "cardapioId=" + cardapio.getId() + ", unidadeId=" + cardapio.getUnidadeId(), null));
     return cardapioMapper.toModel(cardapio, unidade);
     }
 
@@ -88,6 +89,7 @@ public class CardapioService {
         IsvalidRangeDate(null, request);
         cardapio.setVigenciaInicio(request.vigenciaInicio());
         cardapio.setVigenciaFim(request.vigenciaFim());
+        eventPublisher.publishEvent(new AuditoriaEvent("CARDAPIO_ATUALIZADO", "Cardapio", "cardapioId=" + cardapio.getId(), null));
         return cardapioMapper.toModel(cardapio, unidadeFacade.findById(cardapio.getUnidadeId()).get());
     }
 
@@ -95,6 +97,7 @@ public class CardapioService {
     public void delete(Long id) {
         getCardapioOrElseThrow(id);
         cardapioRepository.deleteById(id);
+        eventPublisher.publishEvent(new AuditoriaEvent("CARDAPIO_EXCLUIDO", "Cardapio", "cardapioId=" + id, null));
     }
 
     @Transactional(readOnly = true)
@@ -126,6 +129,7 @@ public class CardapioService {
         cardapio.getItems().removeIf(item -> item.getId().equals(id));
         var item = getItemRelatedOrElseThrow(cardapioId, id);
         cardapioRepository.deleteItem(item);
+        eventPublisher.publishEvent(new AuditoriaEvent("CARDAPIO_ITEM_EXCLUIDO", "CardapioItem", "cardapioId=" + cardapioId + ", itemId=" + id, null));
     }
 
     @Transactional(readOnly = true)
@@ -145,6 +149,7 @@ public class CardapioService {
         getCardapioOrElseThrow(cardapioId);
         CardapioItem item = getItemRelatedOrElseThrow(cardapioId, id);
         item.setDisponivel(true);
+        eventPublisher.publishEvent(new AuditoriaEvent("CARDAPIO_ITEM_DISPONIBILIZADO", "CardapioItem", "cardapioId=" + cardapioId + ", itemId=" + id, null));
     }
 
     private Cardapio getCardapioOrElseThrow(Long cardapioId) {
@@ -159,6 +164,7 @@ public class CardapioService {
         getCardapioOrElseThrow(cardapioId);
         CardapioItem item = getItemRelatedOrElseThrow(cardapioId, itemId);
         item.setDisponivel(false);
+        eventPublisher.publishEvent(new AuditoriaEvent("CARDAPIO_ITEM_INDISPONIBILIZADO", "CardapioItem", "cardapioId=" + cardapioId + ", itemId=" + itemId, null));
     }
     @Transactional
     public CardapioItemMaxDto updateItem(Long cardapioId, Long id, ItemPrecoLocalDto cardapioItem) {

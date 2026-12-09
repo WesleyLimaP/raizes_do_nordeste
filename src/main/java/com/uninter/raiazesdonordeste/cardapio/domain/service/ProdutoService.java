@@ -9,6 +9,7 @@ import com.uninter.raiazesdonordeste.cardapio.domain.model.Produto;
 import com.uninter.raiazesdonordeste.cardapio.domain.repository.ProdutoRepository;
 import com.uninter.raiazesdonordeste.cardapio.exceptions.ProdutoNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,8 @@ public class ProdutoService {
     ProdutoRepository produtoRepository;
     @Autowired
     ProdutoMapper produtoMapper;
+    @Autowired
+    ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<ProdutoResumoDto> findAll() {
@@ -31,6 +34,7 @@ public class ProdutoService {
     public ProdutoMaxDto save(ProdutoPostDto produtoPostDto) {
         Produto produto = produtoMapper.toEntity(produtoPostDto);
         produto = produtoRepository.save(produto);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PRODUTO_CRIADO", "Produto", "produtoId=" + produto.getId(), null));
         return produtoMapper.toModel(produto);
     }
 
@@ -38,6 +42,7 @@ public class ProdutoService {
     public void delete(Long id) {
         getProdutoOrElseThrow(id);
         produtoRepository.deleteById(id);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PRODUTO_EXCLUIDO", "Produto", "produtoId=" + id, null));
     }
 
     private Produto getProdutoOrElseThrow(Long id) {
@@ -55,6 +60,7 @@ public class ProdutoService {
         Produto produto = getProdutoOrElseThrow(produtoId);
         produtoMapper.update(produto, produtoUpdateDto);
         produto = produtoRepository.save(produto);
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("PRODUTO_ATUALIZADO", "Produto", "produtoId=" + produto.getId(), null));
         return produtoMapper.toModel(produto);
     }
 

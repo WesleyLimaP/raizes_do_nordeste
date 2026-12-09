@@ -1,10 +1,26 @@
+DO $$
+BEGIN
+    IF to_regclass('public.conta_fidelidade') IS NOT NULL
+       AND to_regclass('public.tb_conta_fidelidade') IS NULL THEN
+        ALTER TABLE conta_fidelidade RENAME TO tb_conta_fidelidade;
+    END IF;
+END $$;
+
 ALTER TABLE tb_conta_fidelidade
     ALTER COLUMN pontos_acumulados SET DEFAULT 0,
     ALTER COLUMN pontos_acumulados SET NOT NULL;
 ALTER TABLE tb_conta_fidelidade ADD COLUMN IF NOT EXISTS ultima_compra_em date;
 ALTER TABLE tb_conta_fidelidade ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 0;
 UPDATE tb_conta_fidelidade SET ultima_compra_em = COALESCE(ultima_compra_em, CURRENT_DATE);
-ALTER TABLE tb_conta_fidelidade ADD CONSTRAINT ck_conta_fidelidade_pontos CHECK (pontos_acumulados BETWEEN 0 AND 100);
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'ck_conta_fidelidade_pontos'
+    ) THEN
+        ALTER TABLE tb_conta_fidelidade
+            ADD CONSTRAINT ck_conta_fidelidade_pontos CHECK (pontos_acumulados BETWEEN 0 AND 100);
+    END IF;
+END $$;
 
 ALTER TABLE tb_movimento_pontos ADD COLUMN IF NOT EXISTS pedido_id bigint;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_movimento_pontos_pedido_credito
@@ -15,7 +31,15 @@ ALTER TABLE tb_campanha_fidelidade ADD COLUMN IF NOT EXISTS classe_minima varcha
 ALTER TABLE tb_campanha_fidelidade ADD COLUMN IF NOT EXISTS data_inicio date NOT NULL DEFAULT CURRENT_DATE;
 ALTER TABLE tb_campanha_fidelidade ADD COLUMN IF NOT EXISTS data_fim date NOT NULL DEFAULT CURRENT_DATE;
 ALTER TABLE tb_campanha_fidelidade ADD COLUMN IF NOT EXISTS ativa boolean NOT NULL DEFAULT true;
-ALTER TABLE tb_campanha_fidelidade ADD CONSTRAINT ck_campanha_fidelidade_desconto CHECK (desconto BETWEEN 0 AND 0.50);
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'ck_campanha_fidelidade_desconto'
+    ) THEN
+        ALTER TABLE tb_campanha_fidelidade
+            ADD CONSTRAINT ck_campanha_fidelidade_desconto CHECK (desconto BETWEEN 0 AND 0.50);
+    END IF;
+END $$;
 
 ALTER TABLE tb_pedido ADD COLUMN IF NOT EXISTS data_hora_entrega timestamp;
 ALTER TABLE tb_pedido ADD COLUMN IF NOT EXISTS subtotal numeric(12,2) NOT NULL DEFAULT 0;

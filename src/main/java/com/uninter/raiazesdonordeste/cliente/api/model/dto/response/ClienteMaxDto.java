@@ -9,6 +9,7 @@ public record ClienteMaxDto(
         String email,
         LocalDate dataNascimento,
         String cpf,
+        String perfil,
         List<Long> pedidosIds,
         Long contaFidelidadeId,
         List<Long> consentimentosLgpdIds,
