@@ -8,6 +8,7 @@ public record MovimentoPontosMaxDto(
         String tipo,
         Date dataHora,
         Long quantidade,
-        String origem
+        String origem,
+        Long pedidoId
 ) {
 }
