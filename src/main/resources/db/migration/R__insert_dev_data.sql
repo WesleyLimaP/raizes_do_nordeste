@@ -34,6 +34,8 @@ INSERT INTO tb_papel (descricao) VALUES
 ('ADMIN'),
 ('GERENTE'),
 ('ATENDENTE'),
+('COZINHEIRO'),
+('ESTOQUISTA'),
 ('CLIENTE');
 
 -- Usuários
