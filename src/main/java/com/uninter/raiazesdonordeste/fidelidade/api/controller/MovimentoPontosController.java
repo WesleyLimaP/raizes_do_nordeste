@@ -26,6 +26,11 @@ public class MovimentoPontosController {
         return ResponseEntity.ok(movimentoPontosService.findAll());
     }
 
+    @GetMapping("/contas/{contaFidelidadeId}")
+    public ResponseEntity<List<MovimentoPontosResumoDto>> findByConta(@PathVariable Long contaFidelidadeId) {
+        return ResponseEntity.ok(movimentoPontosService.findByContaFidelidadeId(contaFidelidadeId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<MovimentoPontosMaxDto> findById(@PathVariable Long id) {
         return ResponseEntity.ok(movimentoPontosService.findById(id));
