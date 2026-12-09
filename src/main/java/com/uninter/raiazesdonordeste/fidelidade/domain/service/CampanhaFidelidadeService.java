@@ -44,7 +44,8 @@ public class CampanhaFidelidadeService {
     @Transactional
     public CampanhaFidelidadeMaxDto save(CampanhaFidelidadePostDto request) {
         CampanhaFidelidade campanha = campanhaFidelidadeMapper.toEntity(request);
-        aplicarPadroes(campanha, request.classeMinima(), request.dataInicio(), request.dataFim(), request.ativa());
+        aplicarPadroes(campanha, request.classeMinima(), request.dataInicio(), request.dataFim(), request.ativa(),
+                request.idadeMinima(), request.idadeMaxima(), request.perfilCliente());
         validar(campanha);
         return campanhaFidelidadeMapper.toModel(campanhaFidelidadeRepository.save(campanha));
     }
@@ -55,7 +56,8 @@ public class CampanhaFidelidadeService {
         campanha.setNome(request.nome());
         campanha.setCriterioSegmentacao(request.criterioSegmentacao());
         campanha.setDesconto(request.desconto());
-        aplicarPadroes(campanha, request.classeMinima(), request.dataInicio(), request.dataFim(), request.ativa());
+        aplicarPadroes(campanha, request.classeMinima(), request.dataInicio(), request.dataFim(), request.ativa(),
+                request.idadeMinima(), request.idadeMaxima(), request.perfilCliente());
         validar(campanha);
         return campanhaFidelidadeMapper.toModel(campanha);
     }
@@ -67,11 +69,15 @@ public class CampanhaFidelidadeService {
     }
 
     private void aplicarPadroes(CampanhaFidelidade campanha, ClasseFidelidade classeMinima,
-                                LocalDate dataInicio, LocalDate dataFim, Boolean ativa) {
+                                LocalDate dataInicio, LocalDate dataFim, Boolean ativa,
+                                Integer idadeMinima, Integer idadeMaxima, String perfilCliente) {
         campanha.setClasseMinima(classeMinima == null ? ClasseFidelidade.SEM_CLASSE : classeMinima);
         campanha.setDataInicio(dataInicio == null ? LocalDate.now() : dataInicio);
         campanha.setDataFim(dataFim == null ? campanha.getDataInicio() : dataFim);
         campanha.setAtiva(ativa == null || ativa);
+        campanha.setIdadeMinima(idadeMinima);
+        campanha.setIdadeMaxima(idadeMaxima);
+        campanha.setPerfilCliente(normalizarPerfil(perfilCliente));
     }
 
     private void validar(CampanhaFidelidade campanha) {
@@ -81,6 +87,14 @@ public class CampanhaFidelidadeService {
         if (campanha.getDataFim().isBefore(campanha.getDataInicio())) {
             throw new IllegalArgumentException("A data final da campanha nao pode ser anterior a data inicial");
         }
+        if (campanha.getIdadeMinima() != null && campanha.getIdadeMaxima() != null
+                && campanha.getIdadeMinima() > campanha.getIdadeMaxima()) {
+            throw new IllegalArgumentException("A idade minima nao pode ser maior que a idade maxima");
+        }
+    }
+
+    private String normalizarPerfil(String perfil) {
+        return perfil == null || perfil.isBlank() ? null : perfil.trim().toUpperCase();
     }
 
     private CampanhaFidelidade getCampanhaFidelidadeOrElseThrow(Long id) {
