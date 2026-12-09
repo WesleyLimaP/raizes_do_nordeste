@@ -56,7 +56,6 @@ public class ConsentimentoLgpdService {
     @Transactional
     public ConsentimentoLgpdMaxDto update(Long id, ConsentimentoLgpdUpdateDto request) {
         ConsentimentoLgpd consentimentoLgpd = getConsentimentoLgpdOrElseThrow(id);
-        Boolean revogadoAnterior = consentimentoLgpd.getRevogado();
         consentimentoLgpd.setClienteId(request.clienteId());
         consentimentoLgpd.setTipoConsentimento(request.tipoConsentimento());
         consentimentoLgpd.setRevogado(request.revogado());
