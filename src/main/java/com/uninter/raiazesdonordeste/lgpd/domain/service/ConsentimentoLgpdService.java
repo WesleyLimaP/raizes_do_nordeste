@@ -61,9 +61,7 @@ public class ConsentimentoLgpdService {
         consentimentoLgpd.setTipoConsentimento(request.tipoConsentimento());
         consentimentoLgpd.setRevogado(request.revogado());
         consentimentoLgpd.setDataConsentimento(request.dataConsentimento());
-        if (!java.util.Objects.equals(revogadoAnterior, consentimentoLgpd.getRevogado())) {
-            publicarAuditoria(consentimentoLgpd);
-        }
+        publicarAuditoria(consentimentoLgpd);
         return consentimentoLgpdMapper.toModel(consentimentoLgpd);
     }
 
