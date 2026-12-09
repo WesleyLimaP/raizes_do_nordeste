@@ -8,4 +8,8 @@ import java.util.List;
 
 public interface MovimentacaoEstoqueRepository extends JpaRepository<MovimentacaoEstoque, Long> {
     List<MovimentacaoEstoque> findByPedidoIdAndTipo(Long pedidoId, TipoMovimentacaoEstoque tipo);
+
+    List<MovimentacaoEstoque> findAllByOrderByDataHoraDescIdDesc();
+
+    List<MovimentacaoEstoque> findByPedidoIdOrderByDataHoraDescIdDesc(Long pedidoId);
 }
