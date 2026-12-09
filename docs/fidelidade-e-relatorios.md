@@ -1,27 +1,48 @@
 # Fidelidade e relatórios de vendas
 
-## Regras
+## Regras implementadas
 
 | Regra | Implementação |
 |---|---|
 | RN-01 | Pontos são processados no evento de pedido entregue. |
 | RN-02 | Um crédito de 1 ponto por pedido entregue. |
-| RN-03 | Saldo limitado a 100; no teto não há movimento. |
+| RN-03 | Saldo limitado a 100 pontos. |
 | RN-04 | `SEM_CLASSE` 0–49, `PRATA` 50–99, `OURO` 100. |
-| RN-05 | Pontos não são debitados por resgate. |
-| RN-06 | Job diário e expiração preguiçosa após quatro meses completos. |
-| RN-07 | Campanhas têm classe mínima, vigência, ativo e desconto até 50%. |
-| RN-08 | Maior desconto entre classe e campanha, sem acumular. |
-| RN-09 | Valores são congelados em `AGUARDANDO_PAGAMENTO`; Stripe usa o total congelado. |
+| RN-05 | Não existe débito automático por resgate; descontos são aplicados no pedido. |
+| RN-06 | Job diário e expiração no momento em que completam quatro meses de inatividade. |
+| RN-07 | Campanhas possuem classe mínima, vigência, ativo e desconto limitado a 50%. |
+| RN-08 | É aplicado o maior desconto entre classe e campanha, sem acumulação. |
+| RN-09 | Valores do pedido são congelados em `AGUARDANDO_PAGAMENTO`. |
 | RN-10 | Índice único parcial impede crédito duplicado por pedido. |
-| RN-11 | Movimentos são o livro-razão do saldo. |
+| RN-11 | Movimentos formam o livro-razão dos pontos e podem ser consultados por conta. |
 | RN-12 | Venda é pedido `ENTREGUE`, pela data/hora de entrega. |
 | RN-13 | Campanhas exigem consentimento MARKETING vigente. |
 | RN-14 | Descontos, classes e expirações publicam auditoria sem dados pessoais. |
 
-## Endpoints
+## Endpoints de fidelidade
 
-`GET /clientes/{id}/conta-fidelidade` retorna pontos, classe, desconto atual, próxima classe, pontos faltantes, última compra, expiração quando aplicável e campanhas elegíveis.
+- `GET /clientes/{id}/conta-fidelidade`
+- `GET /clientes/{id}/campanhas-fidelidade`
+- `GET /contas-fidelidade`
+- `GET /contas-fidelidade/{id}`
+- `POST /contas-fidelidade`
+- `PUT /contas-fidelidade/{id}`
+- `DELETE /contas-fidelidade/{id}`
+- `GET /campanhas-fidelidade`
+- `GET /campanhas-fidelidade/{id}`
+- `POST /campanhas-fidelidade`
+- `PUT /campanhas-fidelidade/{id}`
+- `DELETE /campanhas-fidelidade/{id}`
+- `GET /movimentos-pontos`
+- `GET /movimentos-pontos/{id}`
+- `GET /movimentos-pontos/contas/{contaFidelidadeId}`
+- `POST /movimentos-pontos`
+- `PUT /movimentos-pontos/{id}`
+- `DELETE /movimentos-pontos/{id}`
+
+As campanhas aceitam `classeMinima`, `dataInicio`, `dataFim` e `ativa`. Quando omitidos, são aplicados padrões seguros pelo serviço.
+
+## Relatórios de vendas
 
 Os endpoints de vendas usam período inclusivo obrigatório (`dataInicio`, `dataFim`, máximo de 366 dias), além de filtros opcionais de unidade, região, canal, produto e categoria:
 
@@ -35,13 +56,17 @@ Os endpoints de vendas usam período inclusivo obrigatório (`dataInicio`, `data
 - `GET /relatorios/vendas/por-hora`
 - `GET /relatorios/vendas/fidelidade`
 
-Exemplo de resumo: `{ "totalBruto": 100.00, "descontos": 5.00, "totalLiquido": 95.00, "pedidos": 2, "ticketMedio": 47.50, "itensVendidos": 3 }`.
+## Banco e integridade
 
-## Migrations
+- A migração normaliza o nome da tabela de conta para `tb_conta_fidelidade`, compatibilizando a criação original com o mapeamento JPA.
+- A conta possui versão otimista e limite de 0 a 100 pontos.
+- O crédito por pedido possui índice único parcial.
+- O movimento registra o pedido de origem quando aplicável.
+- O CPF do cliente é protegido por conversor AES-GCM.
 
-- `V0025__allow_system_auditoria.sql`: permite auditoria de ações do sistema sem usuário.
-- `V0026__fidelity_sales_fields.sql`: saldo, versão, última compra, movimentos idempotentes, campanhas, valores congelados e índices de venda.
+## Pendências fora deste módulo
 
-## Decisões e pendências
-
-Foi mantido `Double` nos DTOs legados de campanha para compatibilidade de API; o cálculo do desconto usa `BigDecimal`. O vínculo legado de campanhas por cliente continua no schema, mas a elegibilidade nova usa classe, vigência, ativo e consentimento. O controle de acesso por papel (matriz versus própria unidade) será ligado quando a segurança existir. Consultas agregadas de relatório e webhook de pagamentos falhos ainda precisam de cobertura/integração dedicada.
+- Controle de acesso por papel e por unidade.
+- Cobertura de integração para agregações de relatório.
+- Cobertura de integração para webhook de pagamentos.
+- Testes de carga e observabilidade de produção.
