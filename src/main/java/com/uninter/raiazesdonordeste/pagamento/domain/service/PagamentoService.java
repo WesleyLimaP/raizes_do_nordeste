@@ -195,7 +195,8 @@ public class PagamentoService {
             if ("paid".equalsIgnoreCase(session.getPaymentStatus())) {
                 marcarAprovado(pagamento, event.getId());
                 confirmarPedido(pedidoId);
-            } else {
+            } else if (!"APROVADO".equals(pagamento.getStatus())
+                    && !"ESTORNADO".equals(pagamento.getStatus())) {
                 pagamento.setStatus("PENDENTE");
                 pagamento.setUltimoEventoStripe(event.getId());
                 pagamento.setMotivoFalha(null);
