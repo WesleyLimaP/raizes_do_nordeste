@@ -1,68 +1,30 @@
 # Fidelidade e relatórios de vendas
 
-## Regras implementadas
-
-| Regra | Implementação |
-|---|---|
-| RN-01 | Pontos são processados no evento de pedido entregue. |
-| RN-02 | Um crédito de 1 ponto por pedido entregue. |
-| RN-03 | Saldo limitado a 100 pontos. |
-| RN-04 | `SEM_CLASSE` 0–49, `PRATA` 50–99, `OURO` 100. |
-| RN-05 | Não existe débito automático por resgate; descontos são aplicados no pedido. |
-| RN-06 | Job diário e expiração no momento em que completam quatro meses de inatividade. |
-| RN-07 | Campanhas possuem classe mínima, vigência, ativo e desconto limitado a 50%. |
-| RN-08 | É aplicado o maior desconto entre classe e campanha, sem acumulação. |
-| RN-09 | Valores do pedido são congelados em `AGUARDANDO_PAGAMENTO`. |
-| RN-10 | Índice único parcial impede crédito duplicado por pedido. |
-| RN-11 | Movimentos formam o livro-razão dos pontos e podem ser consultados por conta. |
-| RN-12 | Venda é pedido `ENTREGUE`, pela data/hora de entrega. |
-| RN-13 | Campanhas exigem consentimento MARKETING vigente. |
-| RN-14 | Descontos, classes e expirações publicam auditoria sem dados pessoais. |
-
-## Endpoints de fidelidade
-
-- `GET /clientes/{id}/conta-fidelidade`
-- `GET /clientes/{id}/campanhas-fidelidade`
-- `GET /contas-fidelidade`
-- `GET /contas-fidelidade/{id}`
-- `POST /contas-fidelidade`
-- `PUT /contas-fidelidade/{id}`
-- `DELETE /contas-fidelidade/{id}`
-- `GET /campanhas-fidelidade`
-- `GET /campanhas-fidelidade/{id}`
-- `POST /campanhas-fidelidade`
-- `PUT /campanhas-fidelidade/{id}`
-- `DELETE /campanhas-fidelidade/{id}`
-- `GET /movimentos-pontos`
-- `GET /movimentos-pontos/{id}`
-- `GET /movimentos-pontos/contas/{contaFidelidadeId}`
-- `POST /movimentos-pontos`
-- `PUT /movimentos-pontos/{id}`
-- `DELETE /movimentos-pontos/{id}`
-
-As campanhas aceitam `classeMinima`, `dataInicio`, `dataFim` e `ativa`. Quando omitidos, são aplicados padrões seguros pelo serviço.
-
 ## Relatórios de vendas
 
-Os endpoints de vendas usam período inclusivo obrigatório (`dataInicio`, `dataFim`, máximo de 366 dias), além de filtros opcionais de unidade, região, canal, produto e categoria:
+Todos os endpoints abaixo usam dataInicio/dataFim obrigatórios (período inclusivo, máximo de 366 dias), filtros opcionais de unidade, região, canal, produto e categoria, e consideram somente pedidos ENTREGUE pela data/hora de entrega:
 
-- `GET /relatorios/vendas/resumo`
-- `GET /relatorios/vendas/por-unidade`
-- `GET /relatorios/vendas/por-regiao`
-- `GET /relatorios/vendas/produtos-mais-vendidos?limite=10`
-- `GET /relatorios/vendas/por-categoria`
-- `GET /relatorios/vendas/por-canal`
-- `GET /relatorios/vendas/evolucao?agrupamento=DIA`
-- `GET /relatorios/vendas/por-hora`
-- `GET /relatorios/vendas/fidelidade`
+- GET /relatorios/vendas/resumo: bruto, descontos, líquido, pedidos, ticket médio e itens.
+- GET /relatorios/vendas/por-unidade: pedidos e líquido por unidade.
+- GET /relatorios/vendas/por-regiao: pedidos e líquido por região.
+- GET /relatorios/vendas/produtos-mais-vendidos?limite=10: quantidade e faturamento por produto, com limite entre 1 e 100.
+- GET /relatorios/vendas/por-categoria: quantidade e faturamento por categoria.
+- GET /relatorios/vendas/por-canal: pedidos e líquido por canal.
+- GET /relatorios/vendas/evolucao?agrupamento=DIA: evolução por dia, semana ou mês.
+- GET /relatorios/vendas/por-hora: distribuição por hora da entrega.
+- GET /relatorios/vendas/fidelidade: clientes com conta, pedidos com desconto de fidelidade, descontos e pontos creditados.
 
-## Banco e integridade
+O resumo financeiro agrega pedidos separadamente dos itens, evitando multiplicar subtotal/total quando um pedido possui vários produtos. Filtros de produto e categoria usam existência do item nos indicadores financeiros e filtragem direta nos rankings de produtos/categorias.
 
-- A migração normaliza o nome da tabela de conta para `tb_conta_fidelidade`, compatibilizando a criação original com o mapeamento JPA.
-- A conta possui versão otimista e limite de 0 a 100 pontos.
-- O crédito por pedido possui índice único parcial.
-- O movimento registra o pedido de origem quando aplicável.
-- O CPF do cliente é protegido por conversor AES-GCM.
+## Regras de fidelidade
+
+RN-01 a RN-14 permanecem implementadas conforme as regras do estudo: crédito na entrega, limite de saldo, classes, expiração, campanhas, maior desconto sem acumulação, consentimento, auditoria e livro-razão.
+
+Campanhas também aceitam idadeMinima, idadeMaxima e perfilCliente. A elegibilidade exige todos os critérios informados, além de classe, vigência, status ativo e consentimento.
+
+## Tratamento de falhas Stripe
+
+São tratados checkout.session.completed, pagamentos assíncronos aprovados/recusados, sessão expirada, payment_intent.payment_failed e charge.refunded. Eventos repetidos são idempotentes; falhas permitem nova tentativa; eventos atrasados não rebaixam pagamentos aprovados ou estornados.
 
 ## Pendências fora deste módulo
 
@@ -70,28 +32,3 @@ Os endpoints de vendas usam período inclusivo obrigatório (`dataInicio`, `data
 - Cobertura de integração para agregações de relatório.
 - Cobertura de integração para webhook de pagamentos.
 - Testes de carga e observabilidade de produção.
-
-## Segmentação por idade e perfil
-
-Clientes possuem um perfil opcional e data de nascimento. Campanhas podem informar:
-
-- `idadeMinima`;
-- `idadeMaxima`;
-- `perfilCliente`.
-
-A campanha só é elegível quando o cliente atende todos os critérios informados, além da classe mínima, vigência, status ativo e consentimento de marketing. A ausência de um critério significa que ele não restringe a campanha. Idade é calculada na data do pedido e o perfil é comparado sem diferenciação entre maiúsculas e minúsculas.
-
-## Tratamento de falhas Stripe
-
-O módulo trata os seguintes eventos:
-
-- `checkout.session.completed`;
-- `checkout.session.async_payment_succeeded`;
-- `checkout.session.async_payment_failed`;
-- `checkout.session.expired`;
-- `payment_intent.payment_failed`;
-- `charge.refunded`.
-
-Estados locais possíveis: `PENDENTE`, `APROVADO`, `FALHO`, `EXPIRADO` e `ESTORNADO`.
-
-Eventos repetidos são ignorados quando já processados. Falhas de criação de checkout são registradas sem cancelar automaticamente o pedido, permitindo nova tentativa. Falhas definitivas e expiração cancelam o pedido somente quando ele ainda está em `AGUARDANDO_PAGAMENTO`. Um pagamento aprovado ou estornado nunca é rebaixado por evento atrasado.
