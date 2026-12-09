@@ -80,3 +80,18 @@ Clientes possuem um perfil opcional e data de nascimento. Campanhas podem inform
 - `perfilCliente`.
 
 A campanha só é elegível quando o cliente atende todos os critérios informados, além da classe mínima, vigência, status ativo e consentimento de marketing. A ausência de um critério significa que ele não restringe a campanha. Idade é calculada na data do pedido e o perfil é comparado sem diferenciação entre maiúsculas e minúsculas.
+
+## Tratamento de falhas Stripe
+
+O módulo trata os seguintes eventos:
+
+- `checkout.session.completed`;
+- `checkout.session.async_payment_succeeded`;
+- `checkout.session.async_payment_failed`;
+- `checkout.session.expired`;
+- `payment_intent.payment_failed`;
+- `charge.refunded`.
+
+Estados locais possíveis: `PENDENTE`, `APROVADO`, `FALHO`, `EXPIRADO` e `ESTORNADO`.
+
+Eventos repetidos são ignorados quando já processados. Falhas de criação de checkout são registradas sem cancelar automaticamente o pedido, permitindo nova tentativa. Falhas definitivas e expiração cancelam o pedido somente quando ele ainda está em `AGUARDANDO_PAGAMENTO`. Um pagamento aprovado ou estornado nunca é rebaixado por evento atrasado.
