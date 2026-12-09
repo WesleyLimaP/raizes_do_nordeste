@@ -32,3 +32,16 @@ São tratados checkout.session.completed, pagamentos assíncronos aprovados/recu
 - Cobertura de integração para agregações de relatório.
 - Cobertura de integração para webhook de pagamentos.
 - Testes de carga e observabilidade de produção.
+
+## Perfis funcionais
+
+O enum PerfilUsuario centraliza os perfis previstos para a futura autenticação e autorização:
+
+- ADMIN: administração global do sistema;
+- GERENTE: gestão de uma unidade;
+- ATENDENTE: atendimento e operação de pedidos;
+- COZINHEIRO: preparação e atualização da produção;
+- ESTOQUISTA: controle de estoque e movimentações;
+- CLIENTE: consulta de cardápio, pedidos, pagamentos e fidelidade.
+
+Papel continua persistido com a coluna textual existente. O método getPerfil() converte o valor persistido para o enum, e getAuthority() produz o formato ROLE_ usado pelo Spring Security. Os dados de desenvolvimento também foram ampliados com COZINHEIRO e ESTOQUISTA.
