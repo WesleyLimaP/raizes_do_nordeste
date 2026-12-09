@@ -69,6 +69,34 @@ public class ControllerExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, error, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<?> handleIllegalArgumentException(IllegalArgumentException ex, WebRequest request) {
+        Error error = Error.builder()
+                .message(ex.getMessage())
+                .details("verifique os dados informados")
+                .title(ErrorType.ILLEGAL_ARGUMENT.getTitle())
+                .path(ErrorType.ILLEGAL_ARGUMENT.getUri())
+                .timestamp(Instant.now().toString())
+                .status(ErrorType.ILLEGAL_ARGUMENT.getStatus())
+                .type(ErrorType.ILLEGAL_ARGUMENT)
+                .build();
+        return handleExceptionInternal(ex, error, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<?> handleIllegalStateException(IllegalStateException ex, WebRequest request) {
+        Error error = Error.builder()
+                .message(ex.getMessage())
+                .details("a operacao nao pode ser realizada no estado atual")
+                .title(ErrorType.ILLEGAL_STATE.getTitle())
+                .path(ErrorType.ILLEGAL_STATE.getUri())
+                .timestamp(Instant.now().toString())
+                .status(ErrorType.ILLEGAL_STATE.getStatus())
+                .type(ErrorType.ILLEGAL_STATE)
+                .build();
+        return handleExceptionInternal(ex, error, new HttpHeaders(), HttpStatus.CONFLICT, request);
+    }
+
     @Override
     protected @Nullable ResponseEntity<Object> handleNoResourceFoundException(NoResourceFoundException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Error error = Error.builder()

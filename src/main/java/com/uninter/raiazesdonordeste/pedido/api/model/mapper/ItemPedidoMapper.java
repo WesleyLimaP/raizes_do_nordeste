@@ -18,6 +18,7 @@ public interface ItemPedidoMapper {
 
     @Mapping(target = "pedido", source = "pedidoId")
     @Mapping(target = "produto", source = "request.produtoId")
+    @Mapping(target = "precoUnitario", ignore = true)
     ItemPedido toEntity(ItemPedidoPostDto request, Long pedidoId);
 
     List<ItemPedidoResumoDto> toCollectionModel(List<ItemPedido> items);

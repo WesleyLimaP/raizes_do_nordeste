@@ -12,7 +12,9 @@ public enum ErrorType {
     NO_RESOURCE_FOUND("/recurso-nao-encontrado", "recurso não encontrado", HttpStatus.NOT_FOUND.value()),
     METHOD_ARGUMENT_TYPE_MISMATCH("/tipo-de-argumento-invalido", "tipo de argumento inválido", HttpStatus.BAD_REQUEST.value()),
     METHOD_ARGUMENT_NOT_VALID("/argumento-invalido", "argumento inválido", HttpStatus.BAD_REQUEST.value()),
-    INVALID_DATE_RANGE("/intervalo-de-datas-invalido", "intervalo de datas inválido", HttpStatus.BAD_REQUEST.value());
+    INVALID_DATE_RANGE("/intervalo-de-datas-invalido", "intervalo de datas inválido", HttpStatus.BAD_REQUEST.value()),
+    ILLEGAL_ARGUMENT("/argumento-invalido", "argumento invalido", HttpStatus.BAD_REQUEST.value()),
+    ILLEGAL_STATE("/estado-invalido", "estado invalido", HttpStatus.CONFLICT.value());
     private  String uri = "localhost:8080";
     private final String title;
     private final int status;

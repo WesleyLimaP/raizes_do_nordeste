@@ -25,6 +25,9 @@ public enum StatusPedido {
         if (statusAtual == CANCELADO) {
             return false;
         }
+        if (statusAtual == ENTREGUE) {
+            return false;
+        }
         if (statusFuturo == CANCELADO) {
             return true;
         }
