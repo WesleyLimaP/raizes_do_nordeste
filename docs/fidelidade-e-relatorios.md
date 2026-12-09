@@ -70,3 +70,13 @@ Os endpoints de vendas usam período inclusivo obrigatório (`dataInicio`, `data
 - Cobertura de integração para agregações de relatório.
 - Cobertura de integração para webhook de pagamentos.
 - Testes de carga e observabilidade de produção.
+
+## Segmentação por idade e perfil
+
+Clientes possuem um perfil opcional e data de nascimento. Campanhas podem informar:
+
+- `idadeMinima`;
+- `idadeMaxima`;
+- `perfilCliente`.
+
+A campanha só é elegível quando o cliente atende todos os critérios informados, além da classe mínima, vigência, status ativo e consentimento de marketing. A ausência de um critério significa que ele não restringe a campanha. Idade é calculada na data do pedido e o perfil é comparado sem diferenciação entre maiúsculas e minúsculas.
