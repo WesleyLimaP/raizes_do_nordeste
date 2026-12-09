@@ -12,6 +12,7 @@ import com.uninter.raiazesdonordeste.lgpd.api.model.dto.response.ConsentimentoLg
 import com.uninter.raiazesdonordeste.pedido.api.model.dto.response.PedidoResumoDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,6 +56,12 @@ public class ClienteController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         clienteService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/anonimizar")
+    public ResponseEntity<Void> anonimizar(@PathVariable Long id) {
+        clienteService.anonimizar(id);
         return ResponseEntity.noContent().build();
     }
 

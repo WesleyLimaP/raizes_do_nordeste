@@ -17,9 +17,12 @@ import com.uninter.raiazesdonordeste.lgpd.api.app.ConsentimentoLgpdFacade;
 import com.uninter.raiazesdonordeste.lgpd.api.model.dto.response.ConsentimentoLgpdResumoDto;
 import com.uninter.raiazesdonordeste.pedido.api.app.PedidoFacade;
 import com.uninter.raiazesdonordeste.pedido.api.model.dto.response.PedidoResumoDto;
+import com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -30,27 +33,34 @@ public class ClienteService {
     private final ContaFidelidadeFacade contaFidelidadeFacade;
     private final ConsentimentoLgpdFacade consentimentoLgpdFacade;
     private final CampanhaFidelidadeFacade campanhaFidelidadeFacade;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ClienteService(ClienteRepository clienteRepository, ClienteMapper clienteMapper,
                           PedidoFacade pedidoFacade, ContaFidelidadeFacade contaFidelidadeFacade,
                           ConsentimentoLgpdFacade consentimentoLgpdFacade,
-                          CampanhaFidelidadeFacade campanhaFidelidadeFacade) {
+                          CampanhaFidelidadeFacade campanhaFidelidadeFacade,
+                          ApplicationEventPublisher eventPublisher) {
         this.clienteRepository = clienteRepository;
         this.clienteMapper = clienteMapper;
         this.pedidoFacade = pedidoFacade;
         this.contaFidelidadeFacade = contaFidelidadeFacade;
         this.consentimentoLgpdFacade = consentimentoLgpdFacade;
         this.campanhaFidelidadeFacade = campanhaFidelidadeFacade;
+        this.eventPublisher = eventPublisher;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ClienteResumoDto> findAll() {
-        return clienteMapper.toCollectionModel(clienteRepository.findAll());
+        var clientes = clienteRepository.findAll();
+        publicarConsulta("consulta de lista de clientes, quantidade=" + clientes.size());
+        return clienteMapper.toCollectionModel(clientes);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ClienteMaxDto findById(Long id) {
-        return toMaxDto(getClienteOrElseThrow(id));
+        var cliente = getClienteOrElseThrow(id);
+        publicarConsulta("consulta de dados pessoais do cliente, clienteId=" + id);
+        return toMaxDto(cliente);
     }
 
     @Transactional
@@ -69,7 +79,19 @@ public class ClienteService {
     @Transactional
     public void delete(Long id) {
         getClienteOrElseThrow(id);
+        eventPublisher.publishEvent(new AuditoriaEvent("CLIENTE_EXCLUIDO", "Cliente", "clienteId=" + id, null));
         clienteRepository.deleteById(id);
+    }
+
+    @Transactional
+    public void anonimizar(Long id) {
+        Cliente cliente = getClienteOrElseThrow(id);
+        cliente.setNome("ANONIMIZADO");
+        cliente.setEmail("anonimizado+" + id + "@invalid.local");
+        cliente.setCpf("ANONIMIZADO-" + id);
+        cliente.setDataNascimento(LocalDate.of(1900, 1, 1));
+        eventPublisher.publishEvent(new AuditoriaEvent("CLIENTE_ANONIMIZADO", "Cliente",
+                "clienteId=" + id + ", campos=nome,email,cpf,dataNascimento", null));
     }
 
     @Transactional(readOnly = true)
@@ -128,5 +150,9 @@ public class ClienteService {
     private Cliente getClienteOrElseThrow(Long id) {
         return clienteRepository.findById(id)
                 .orElseThrow(() -> new ClienteNotFoundException("Cliente nao encontrado com id: " + id));
+    }
+
+    private void publicarConsulta(String detalhes) {
+        eventPublisher.publishEvent(new AuditoriaEvent("CONSULTA_DADOS_PESSOAIS_CLIENTE", "Cliente", detalhes, null));
     }
 }

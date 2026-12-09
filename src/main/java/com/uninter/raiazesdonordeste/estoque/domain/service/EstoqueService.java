@@ -7,8 +7,10 @@ import com.uninter.raiazesdonordeste.estoque.api.model.mapper.EstoqueMapper;
 import com.uninter.raiazesdonordeste.estoque.domain.model.Estoque;
 import com.uninter.raiazesdonordeste.estoque.domain.repository.EstoqueRepository;
 import com.uninter.raiazesdonordeste.estoque.exceptions.EstoqueNotFoundException;
+import com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,8 @@ public class EstoqueService {
     private EstoqueRepository estoqueRepository;
     @Autowired
     private EstoqueMapper estoqueMapper;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
 
     @Transactional(readOnly = true)
@@ -56,25 +60,47 @@ public class EstoqueService {
     @Transactional
     public EstoqueMaxDto updateQuantidadeAtualEntrada(Long unidadeId, Long produtoId, EstoqueMovimentacaoDto request) {
         var estoque = findByUnidadeIdAndProdutoIdOrElseThrow(unidadeId, produtoId);
-        return adicionarQuantidade(estoque, request.quantidade());
+        int anterior = estoque.getQuantidadeAtual();
+        var response = adicionarQuantidade(estoque, request.quantidade());
+        publicarAuditoria("ESTOQUE_ENTRADA_MANUAL", unidadeId, produtoId, request.quantidade(), anterior, estoque.getQuantidadeAtual());
+        return response;
     }
 
     @Transactional
     public EstoqueMaxDto updateQuantidadeAtualEntrada(Long id, EstoqueMovimentacaoDto request) {
         var estoque = findByIdOrElseThrow(id);
-        return adicionarQuantidade(estoque, request.quantidade());
+        int anterior = estoque.getQuantidadeAtual();
+        var response = adicionarQuantidade(estoque, request.quantidade());
+        publicarAuditoria("ESTOQUE_ENTRADA_MANUAL", estoque.getUnidadeId(), estoque.getProdutoId(), request.quantidade(), anterior, estoque.getQuantidadeAtual());
+        return response;
     }
 
     @Transactional
     public EstoqueMaxDto updateQuantidadeAtualSaida(Long unidadeId, Long produtoId, EstoqueMovimentacaoDto request) {
         var estoque = findByUnidadeIdAndProdutoIdOrElseThrow(unidadeId, produtoId);
-        return removerQuantidade(estoque, request.quantidade());
+        int anterior = estoque.getQuantidadeAtual();
+        var response = removerQuantidade(estoque, request.quantidade());
+        publicarAuditoria("ESTOQUE_SAIDA_MANUAL", unidadeId, produtoId, request.quantidade(), anterior, estoque.getQuantidadeAtual());
+        return response;
     }
 
     @Transactional
     public EstoqueMaxDto updateQuantidadeAtualSaida(Long id, EstoqueMovimentacaoDto request) {
         var estoque = findByIdOrElseThrow(id);
-        return removerQuantidade(estoque, request.quantidade());
+        int anterior = estoque.getQuantidadeAtual();
+        var response = removerQuantidade(estoque, request.quantidade());
+        publicarAuditoria("ESTOQUE_SAIDA_MANUAL", estoque.getUnidadeId(), estoque.getProdutoId(), request.quantidade(), anterior, estoque.getQuantidadeAtual());
+        return response;
+    }
+
+    /** Baixa uma quantidade originada por um evento de dominio. */
+    @Transactional
+    public void baixarQuantidade(Long unidadeId, Long produtoId, Long quantidade) {
+        if (quantidade == null || quantidade <= 0 || quantidade > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Quantidade de baixa invalida: " + quantidade);
+        }
+        var estoque = findByUnidadeIdAndProdutoIdOrElseThrow(unidadeId, produtoId);
+        removerQuantidade(estoque, quantidade.intValue());
     }
 
     private EstoqueMaxDto adicionarQuantidade(Estoque estoque, Integer quantidade) {
@@ -99,5 +125,13 @@ public class EstoqueService {
         if (entity.isEmpty()) {
             estoqueRepository.save(new Estoque(0, 0,unidadeId, produtoId));
         }
+    }
+
+    private void publicarAuditoria(String acao, Long unidadeId, Long produtoId,
+                                   Integer quantidade, Integer anterior, Integer atual) {
+        eventPublisher.publishEvent(new AuditoriaEvent(acao, "Estoque",
+                "unidadeId=" + unidadeId + ", produtoId=" + produtoId
+                        + ", quantidade=" + quantidade + ", quantidadeAnterior=" + anterior
+                        + ", quantidadeAtual=" + atual, null));
     }
 }

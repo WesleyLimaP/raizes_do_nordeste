@@ -6,6 +6,7 @@ import com.uninter.raiazesdonordeste.usuario.api.model.dto.request.AuditoriaPost
 import com.uninter.raiazesdonordeste.usuario.api.model.mapper.AuditoriaMapper;
 import com.uninter.raiazesdonordeste.usuario.domain.model.Auditoria;
 import com.uninter.raiazesdonordeste.usuario.domain.model.Usuario;
+import com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent;
 import com.uninter.raiazesdonordeste.usuario.domain.repository.AuditoriaRepository;
 import com.uninter.raiazesdonordeste.usuario.exceptions.AuditoriaNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,5 +56,21 @@ public class AuditoriaService {
         
         var savedAuditoria = auditoriaRepository.save(auditoria);
         return auditoriaMapper.toModel(savedAuditoria);
+    }
+
+    @Transactional
+    public void registrar(AuditoriaEvent event) {
+        var auditoria = new Auditoria();
+        auditoria.setAcao(event.acao());
+        auditoria.setEntidadeAfetada(event.entidadeAfetada());
+        auditoria.setDetalhes(event.detalhes());
+        auditoria.setDataHora(new Date());
+
+        if (event.usuarioId() != null) {
+            var usuario = new Usuario();
+            usuario.setId(event.usuarioId());
+            auditoria.setUsuario(usuario);
+        }
+        auditoriaRepository.save(auditoria);
     }
 }

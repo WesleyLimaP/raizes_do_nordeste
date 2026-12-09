@@ -21,6 +21,7 @@ import com.uninter.raiazesdonordeste.cardapio.exceptions.ItemNotRelatedException
 import com.uninter.raiazesdonordeste.cardapio.exceptions.ProdutoNotRelatedException;
 import com.uninter.raiazesdonordeste.core.exceptions.EntityNotRelatedException;
 import com.uninter.raiazesdonordeste.core.exceptions.InvalidDateRangeException;
+import com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent;
 import com.uninter.raiazesdonordeste.unidade.exceptions.UnidadeNotFoundException;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -166,7 +167,15 @@ public class CardapioService {
                 .stream()
                 .filter(item -> item.getId().equals(id)).findFirst()
                 .map(item -> {
+                    Double precoAnterior = item.getPrecoLocal();
                     item.setPrecoLocal(cardapioItem.precoLocal());
+                    if (!java.util.Objects.equals(precoAnterior, cardapioItem.precoLocal())) {
+                        eventPublisher.publishEvent(new AuditoriaEvent("CARDAPIO_PRECO_LOCAL_ALTERADO", "CardapioItem",
+                                "cardapioId=" + cardapioId + ", itemId=" + id
+                                        + ", produtoId=" + item.getProduto().getId()
+                                        + ", precoAnterior=" + precoAnterior
+                                        + ", precoNovo=" + cardapioItem.precoLocal(), null));
+                    }
                     return item;
                 })
                 .orElseThrow(() -> new EntityNotRelatedException("nenhum Item do cardápio com id: " + id + "encontrado em cardapio de id:" +cardapioId, cardapioId, id));

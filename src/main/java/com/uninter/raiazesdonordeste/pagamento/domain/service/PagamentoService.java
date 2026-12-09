@@ -6,20 +6,16 @@ import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.checkout.SessionCreateParams;
-import com.uninter.raiazesdonordeste.pagamento.api.model.dto.request.PagamentoPostDto;
-import com.uninter.raiazesdonordeste.pagamento.api.model.dto.request.PagamentoUpdateDto;
 import com.uninter.raiazesdonordeste.pagamento.api.model.dto.response.CheckoutSessionResponse;
-import com.uninter.raiazesdonordeste.pagamento.api.model.dto.response.PagamentoMaxDto;
-import com.uninter.raiazesdonordeste.pagamento.api.model.dto.response.PagamentoResumoDto;
-import com.uninter.raiazesdonordeste.pagamento.api.model.mapper.PagamentoMapper;
 import com.uninter.raiazesdonordeste.pagamento.domain.model.Pagamento;
 import com.uninter.raiazesdonordeste.pagamento.domain.repository.PagamentoRepository;
-import com.uninter.raiazesdonordeste.pagamento.exceptions.PagamentoNotFoundException;
 import com.uninter.raiazesdonordeste.pedido.domain.model.ItemPedido;
 import com.uninter.raiazesdonordeste.pedido.domain.model.Pedido;
 import com.uninter.raiazesdonordeste.pedido.domain.events.PedidoAguardandoPagamentoEvent;
 import com.uninter.raiazesdonordeste.pedido.domain.events.PedidoConfirmadoEvent;
 import com.uninter.raiazesdonordeste.pedido.domain.repository.PedidoRepository;
+import com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent;
+import com.uninter.raiazesdonordeste.pedido.exceptions.PedidoNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +31,6 @@ import java.util.UUID;
 public class PagamentoService {
     private static final Logger log = LoggerFactory.getLogger(PagamentoService.class);
     private final PagamentoRepository pagamentoRepository;
-    private final PagamentoMapper pagamentoMapper;
     private final PedidoRepository pedidoRepository;
     private final String stripeSecretKey;
     private final String stripeWebhookSecret;
@@ -43,15 +38,13 @@ public class PagamentoService {
     private final String checkoutCancelUrl;
     private final ApplicationEventPublisher eventPublisher;
 
-    public PagamentoService(PagamentoRepository pagamentoRepository, PagamentoMapper pagamentoMapper,
-                            PedidoRepository pedidoRepository,
+    public PagamentoService(PagamentoRepository pagamentoRepository, PedidoRepository pedidoRepository,
                             @Value("${stripe.secret-key:}") String stripeSecretKey,
                             @Value("${stripe.webhook-secret:}") String stripeWebhookSecret,
                             @Value("${stripe.checkout.success-url}") String checkoutSuccessUrl,
                             @Value("${stripe.checkout.cancel-url}") String checkoutCancelUrl,
                             ApplicationEventPublisher eventPublisher) {
         this.pagamentoRepository = pagamentoRepository;
-        this.pagamentoMapper = pagamentoMapper;
         this.pedidoRepository = pedidoRepository;
         this.stripeSecretKey = stripeSecretKey;
         this.stripeWebhookSecret = stripeWebhookSecret;
@@ -60,37 +53,11 @@ public class PagamentoService {
         this.eventPublisher = eventPublisher;
     }
 
-    @Transactional(readOnly = true)
-    public List<PagamentoResumoDto> findAll() { return pagamentoMapper.toCollectionModel(pagamentoRepository.findAll()); }
-
-    @Transactional(readOnly = true)
-    public PagamentoMaxDto findById(Long id) { return pagamentoMapper.toModel(getPagamentoOrElseThrow(id)); }
-
-    @Transactional
-    public PagamentoMaxDto save(PagamentoPostDto request) {
-        Pagamento pagamento = pagamentoMapper.toEntity(request);
-        return pagamentoMapper.toModel(pagamentoRepository.save(pagamento));
-    }
-
-    @Transactional
-    public PagamentoMaxDto update(Long id, PagamentoUpdateDto request) {
-        Pagamento pagamento = getPagamentoOrElseThrow(id);
-        pagamento.setPedidoId(request.pedidoId());
-        pagamento.setStatus(request.status());
-        pagamento.setGetwayExterno(request.getwayExterno());
-        pagamento.setReferencialExterna(request.referencialExterna());
-        pagamento.setDataHoraAtualizacao(request.dataHoraAtualizacao());
-        return pagamentoMapper.toModel(pagamento);
-    }
-
-    @Transactional
-    public void delete(Long id) { getPagamentoOrElseThrow(id); pagamentoRepository.deleteById(id); }
-
     @Transactional
     public CheckoutSessionResponse createCheckoutSession(Long pedidoId) {
         requireConfigured(stripeSecretKey, "STRIPE_SECRET_KEY");
         Pedido pedido = pedidoRepository.findById(pedidoId)
-                .orElseThrow(() -> new IllegalArgumentException("Pedido nao encontrado com id: " + pedidoId));
+                .orElseThrow(() -> new PedidoNotFoundException("Pedido nao encontrado com id: " + pedidoId));
         List<ItemPedido> items = pedidoRepository.findItemsByPedidoId(pedidoId);
         if (items.isEmpty()) throw new IllegalArgumentException("Pedido nao possui itens para pagamento");
 
@@ -166,6 +133,8 @@ public class PagamentoService {
         if (!"paid".equalsIgnoreCase(session.getPaymentStatus())) {
             log.info("Sessao Stripe {} concluida sem pagamento confirmado: status={}",
                     session.getId(), session.getPaymentStatus());
+            eventPublisher.publishEvent(new AuditoriaEvent("PAGAMENTO_RECUSADO", "Pagamento",
+                    "referenciaExterna=" + session.getId() + ", statusStripe=" + session.getPaymentStatus(), null));
             return;
         }
 
@@ -175,8 +144,11 @@ public class PagamentoService {
         pagamento.setStatus("APROVADO");
         pagamento.setDataHoraAtualizacao(new Date());
         pagamentoRepository.save(pagamento);
+        eventPublisher.publishEvent(new AuditoriaEvent("PAGAMENTO_APROVADO", "Pagamento",
+                "pagamentoId=" + pagamento.getId() + ", pedidoId=" + pagamento.getPedidoId()
+                        + ", gateway=STRIPE, referenciaExterna=" + pagamento.getReferencialExterna(), null));
         pedidoRepository.findById(pagamento.getPedidoId()).ifPresent(pedido ->
-                eventPublisher.publishEvent(new PedidoConfirmadoEvent(pedido.getId())));
+                eventPublisher.publishEvent(new PedidoConfirmadoEvent(pedido.getId(), "STRIPE")));
     }
 
     private Pagamento criarPagamentoDoWebhook(Session session) {
@@ -207,8 +179,4 @@ public class PagamentoService {
                 + "session_id={CHECKOUT_SESSION_ID}";
     }
 
-    private Pagamento getPagamentoOrElseThrow(Long pagamentoId) {
-        return pagamentoRepository.findById(pagamentoId)
-                .orElseThrow(() -> new PagamentoNotFoundException("Pagamento nao encontrado com id: " + pagamentoId));
-    }
 }

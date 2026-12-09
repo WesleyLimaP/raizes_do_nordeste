@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.Data;
 import org.springframework.context.ApplicationEventPublisher;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,11 +25,23 @@ public class Pedido {
     @Transient private ApplicationEventPublisher eventPublisher;
 
     public void aguardarPagamento() { publicarTransicao(StatusPedido.AGUARDANDO_PAGAMENTO, new PedidoAguardandoPagamentoEvent(id)); }
-    public void confirmar() { publicarTransicao(StatusPedido.CONFIRMADO, new PedidoConfirmadoEvent(id)); }
+    public void confirmar() { publicarTransicao(StatusPedido.CONFIRMADO, new PedidoConfirmadoEvent(id, "MANUAL")); }
     public void iniciarPreparo() { publicarTransicao(StatusPedido.EM_PREPARO, new PedidoEmPreparoEvent(id)); }
     public void pronto() { publicarTransicao(StatusPedido.PRONTO, new PedidoProntoEvent(id)); }
-    public void cancelar() { publicarTransicao(StatusPedido.CANCELADO, new PedidoCanceladoEvent(id)); }
+    public void cancelar() { cancelar("Nao informado"); }
+    public void cancelar(String motivo) {
+        publicarTransicao(StatusPedido.CANCELADO,
+                new PedidoCanceladoEvent(id, motivo == null || motivo.isBlank() ? "Nao informado" : motivo, "MANUAL"));
+    }
     public void entregar() { publicarTransicao(StatusPedido.ENTREGUE, new PedidoEntregueEvent(id)); }
+
+    @Transient
+    public BigDecimal getValorTotal() {
+        return items.stream()
+                .map(item -> BigDecimal.valueOf(item.getPrecoUnitario())
+                        .multiply(BigDecimal.valueOf(item.getQuantidade())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 
     public void alterarStatus(StatusPedido novoStatus) {
         validarTransicao(novoStatus);

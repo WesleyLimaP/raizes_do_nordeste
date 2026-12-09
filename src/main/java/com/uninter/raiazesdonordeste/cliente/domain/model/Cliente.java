@@ -1,5 +1,6 @@
 package com.uninter.raiazesdonordeste.cliente.domain.model;
 
+import com.uninter.raiazesdonordeste.core.security.CpfEncryptionConverter;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -15,6 +16,8 @@ public class Cliente {
     private String nome;
     private String email;
     private LocalDate dataNascimento;
+    @Convert(converter = CpfEncryptionConverter.class)
+    @Column(name = "cpf", length = 250, nullable = false)
     private String cpf;
     @Transient
     private java.util.List<Long> pedidosIds;

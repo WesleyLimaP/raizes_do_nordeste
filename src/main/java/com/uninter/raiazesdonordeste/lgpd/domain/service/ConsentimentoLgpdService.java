@@ -8,7 +8,9 @@ import com.uninter.raiazesdonordeste.lgpd.api.model.mapper.ConsentimentoLgpdMapp
 import com.uninter.raiazesdonordeste.lgpd.domain.model.ConsentimentoLgpd;
 import com.uninter.raiazesdonordeste.lgpd.domain.repository.ConsentimentoLgpdRepository;
 import com.uninter.raiazesdonordeste.lgpd.exceptions.ConsentimentoLgpdNotFoundException;
+import com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,8 @@ public class ConsentimentoLgpdService {
     private ConsentimentoLgpdRepository consentimentoLgpdRepository;
     @Autowired
     private ConsentimentoLgpdMapper consentimentoLgpdMapper;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<ConsentimentoLgpdResumoDto> findAll() {
@@ -40,16 +44,21 @@ public class ConsentimentoLgpdService {
     public ConsentimentoLgpdMaxDto save(ConsentimentoLgpdPostDto request) {
         ConsentimentoLgpd consentimentoLgpd = consentimentoLgpdMapper.toEntity(request);
         consentimentoLgpd = consentimentoLgpdRepository.save(consentimentoLgpd);
+        publicarAuditoria(consentimentoLgpd);
         return consentimentoLgpdMapper.toModel(consentimentoLgpd);
     }
 
     @Transactional
     public ConsentimentoLgpdMaxDto update(Long id, ConsentimentoLgpdUpdateDto request) {
         ConsentimentoLgpd consentimentoLgpd = getConsentimentoLgpdOrElseThrow(id);
+        Boolean revogadoAnterior = consentimentoLgpd.getRevogado();
         consentimentoLgpd.setClienteId(request.clienteId());
         consentimentoLgpd.setTipoConsentimento(request.tipoConsentimento());
         consentimentoLgpd.setRevogado(request.revogado());
         consentimentoLgpd.setDataConsentimento(request.dataConsentimento());
+        if (!java.util.Objects.equals(revogadoAnterior, consentimentoLgpd.getRevogado())) {
+            publicarAuditoria(consentimentoLgpd);
+        }
         return consentimentoLgpdMapper.toModel(consentimentoLgpd);
     }
 
@@ -62,5 +71,13 @@ public class ConsentimentoLgpdService {
     private ConsentimentoLgpd getConsentimentoLgpdOrElseThrow(Long consentimentoLgpdId) {
         return consentimentoLgpdRepository.findById(consentimentoLgpdId)
                 .orElseThrow(() -> new ConsentimentoLgpdNotFoundException("ConsentimentoLgpd nao encontrado com id: " + consentimentoLgpdId));
+    }
+
+    private void publicarAuditoria(ConsentimentoLgpd consentimento) {
+        eventPublisher.publishEvent(new AuditoriaEvent(
+                Boolean.TRUE.equals(consentimento.getRevogado()) ? "CONSENTIMENTO_LGPD_REVOGADO" : "CONSENTIMENTO_LGPD_CONCEDIDO",
+                "ConsentimentoLgpd",
+                "consentimentoId=" + consentimento.getId() + ", clienteId=" + consentimento.getClienteId()
+                        + ", tipo=" + consentimento.getTipoConsentimento(), null));
     }
 }

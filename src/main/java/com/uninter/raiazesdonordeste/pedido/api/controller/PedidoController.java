@@ -4,6 +4,7 @@ import com.uninter.raiazesdonordeste.cardapio.api.Util.UriBuilder;
 import com.uninter.raiazesdonordeste.pedido.api.model.dto.request.ItemPedidoPostDto;
 import com.uninter.raiazesdonordeste.pedido.api.model.dto.request.ItemPedidoUpdateDto;
 import com.uninter.raiazesdonordeste.pedido.api.model.dto.request.PedidoPostDto;
+import com.uninter.raiazesdonordeste.pedido.api.model.dto.request.PedidoCancelamentoDto;
 import com.uninter.raiazesdonordeste.pedido.api.model.dto.request.PedidoUpdateDto;
 import com.uninter.raiazesdonordeste.pedido.api.model.dto.response.ItemPedidoMaxDto;
 import com.uninter.raiazesdonordeste.pedido.api.model.dto.response.ItemPedidoResumoDto;
@@ -70,8 +71,9 @@ public class PedidoController {
     }
 
     @PatchMapping("/{id}/status/cancelar")
-    public ResponseEntity<PedidoMaxDto> cancelar(@PathVariable Long id) {
-        return ResponseEntity.ok(pedidoService.cancelar(id));
+    public ResponseEntity<PedidoMaxDto> cancelar(@PathVariable Long id,
+                                                  @RequestBody(required = false) PedidoCancelamentoDto request) {
+        return ResponseEntity.ok(pedidoService.cancelar(id, request == null ? null : request.motivo()));
     }
 
     @DeleteMapping("/{id}")

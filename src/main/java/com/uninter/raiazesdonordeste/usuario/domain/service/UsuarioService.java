@@ -13,11 +13,13 @@ import com.uninter.raiazesdonordeste.usuario.domain.model.Usuario;
 import com.uninter.raiazesdonordeste.usuario.domain.repository.AuditoriaRepository;
 import com.uninter.raiazesdonordeste.usuario.domain.repository.PapelRepository;
 import com.uninter.raiazesdonordeste.usuario.domain.repository.UsuarioRepository;
+import com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent;
 import com.uninter.raiazesdonordeste.usuario.exceptions.PapelNotFoundException;
 import com.uninter.raiazesdonordeste.usuario.exceptions.UsuarioNotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +37,8 @@ public class UsuarioService {
     private  AuditoriaMapper auditoriaMapper;
     @Autowired
     private PapelRepository papelRepository;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
 
     @Transactional(readOnly = true)
@@ -54,22 +58,32 @@ public class UsuarioService {
     public UsuarioMaxDto save(UsuarioPostDto request) {
         Usuario usuario = usuarioMapper.toEntity(request);
         usuario = usuarioRepository.save(usuario);
+        eventPublisher.publishEvent(new AuditoriaEvent("USUARIO_CRIADO", "Usuario",
+                "usuarioId=" + usuario.getId() + ", login=" + usuario.getLogin(), null));
         return usuarioMapper.toModel(usuario);
     }
 
     @Transactional
     public UsuarioMaxDto update(Long id, UsuarioUpdateDto request) {
         Usuario usuario = getUsuarioOrElseThrow(id);
+        boolean senhaAlterada = !java.util.Objects.equals(usuario.getSenhahash(), request.senhahash());
         usuario.setNome(request.nome());
         usuario.setLogin(request.login());
         usuario.setSenhahash(request.senhahash());
         usuario.setUnidadeId(request.unidadeId());
+        eventPublisher.publishEvent(new AuditoriaEvent("USUARIO_ALTERADO", "Usuario",
+                "usuarioId=" + id + ", campos=nome,login,unidadeId", null));
+        if (senhaAlterada) {
+            eventPublisher.publishEvent(new AuditoriaEvent("SENHA_USUARIO_ALTERADA", "Usuario",
+                    "usuarioId=" + id, null));
+        }
         return usuarioMapper.toModel(usuario);
     }
 
     @Transactional
     public void delete(Long id) {
         getUsuarioOrElseThrow(id);
+        eventPublisher.publishEvent(new AuditoriaEvent("USUARIO_EXCLUIDO", "Usuario", "usuarioId=" + id, null));
         usuarioRepository.deleteById(id);
     }
 
@@ -89,6 +103,8 @@ public class UsuarioService {
         Usuario usuario = getUsuarioOrElseThrow(request.usuarioId());
         Papel papel = getPapelOrElseThrow(request.papelId());
         usuario.getPapeis().add(papel);
+        eventPublisher.publishEvent(new AuditoriaEvent("PAPEL_USUARIO_ADICIONADO", "Usuario",
+                "usuarioId=" + request.usuarioId() + ", papelId=" + request.papelId(), null));
     }
 
     private Papel getPapelOrElseThrow(@NotNull Long papelId) {
@@ -100,5 +116,6 @@ public class UsuarioService {
     public void desassociarPapel(Long id) {
         Usuario usuario = getUsuarioOrElseThrow(id);
         usuario.getPapeis().clear();
+        eventPublisher.publishEvent(new AuditoriaEvent("PAPEIS_USUARIO_REMOVIDOS", "Usuario", "usuarioId=" + id, null));
     }
 }
