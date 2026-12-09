@@ -33,6 +33,8 @@ public class PedidoStatusListener {
     public void aoEntregar(PedidoEntregueEvent event) { alterar(event.pedidoId(), StatusPedido.ENTREGUE, "MANUAL", null); }
     @EventListener @Transactional
     public void aoCancelar(PedidoCanceladoEvent event) { alterar(event.pedidoId(), StatusPedido.CANCELADO, event.origem(), event.motivo()); }
+    @EventListener @Transactional
+    public void aoEstornar(PedidoEstornadoEvent event) { alterar(event.pedidoId(), StatusPedido.ESTORNADO, event.origem(), event.motivo()); }
 
     private void alterar(Long pedidoId, StatusPedido novoStatus, String origem, String motivo) {
         Pedido pedido = pedidoRepository.findById(pedidoId)
@@ -52,7 +54,7 @@ public class PedidoStatusListener {
                     + ", statusNovo=" + novoStatus
                     + (motivo == null ? "" : ", motivo=" + motivo);
             eventPublisher.publishEvent(new AuditoriaEvent(
-                    novoStatus == StatusPedido.CANCELADO ? "PEDIDO_CANCELADO" : "PEDIDO_STATUS_ALTERADO",
+                    novoStatus == StatusPedido.CANCELADO ? "PEDIDO_CANCELADO" : (novoStatus == StatusPedido.ESTORNADO ? "PEDIDO_ESTORNADO" : "PEDIDO_STATUS_ALTERADO"),
                     "Pedido", detalhes, null));
         }
     }
