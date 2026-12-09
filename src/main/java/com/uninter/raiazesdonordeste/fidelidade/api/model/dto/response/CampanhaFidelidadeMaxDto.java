@@ -12,6 +12,9 @@ public record CampanhaFidelidadeMaxDto(
         ClasseFidelidade classeMinima,
         LocalDate dataInicio,
         LocalDate dataFim,
-        boolean ativa
+        boolean ativa,
+        Integer idadeMinima,
+        Integer idadeMaxima,
+        String perfilCliente
 ) {
 }
