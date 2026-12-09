@@ -3,6 +3,7 @@ package com.uninter.raiazesdonordeste.estoque.domain.service;
 import com.uninter.raiazesdonordeste.estoque.api.model.dto.EstoqueMovimentacaoDto;
 import com.uninter.raiazesdonordeste.estoque.api.model.dto.response.EstoqueMaxDto;
 import com.uninter.raiazesdonordeste.estoque.api.model.dto.response.EstoqueResumoDto;
+import com.uninter.raiazesdonordeste.estoque.api.model.dto.response.EstoqueMovimentacaoResumoDto;
 import com.uninter.raiazesdonordeste.estoque.api.model.mapper.EstoqueMapper;
 import com.uninter.raiazesdonordeste.estoque.domain.model.*;
 import com.uninter.raiazesdonordeste.estoque.domain.repository.EstoqueRepository;
@@ -43,6 +44,20 @@ public class EstoqueService {
     @Transactional(readOnly = true)
     public EstoqueMaxDto findById(Long unidadeId, Long produtoId) {
         return estoqueMapper.toModel(findByUnidadeIdAndProdutoIdOrElseThrow(unidadeId, produtoId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<EstoqueMovimentacaoResumoDto> findMovimentacoes() {
+        return movimentacaoRepository.findAllByOrderByDataHoraDescIdDesc().stream()
+                .map(this::toMovimentacaoDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<EstoqueMovimentacaoResumoDto> findMovimentacoesPorPedido(Long pedidoId) {
+        return movimentacaoRepository.findByPedidoIdOrderByDataHoraDescIdDesc(pedidoId).stream()
+                .map(this::toMovimentacaoDto)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -178,6 +193,13 @@ public class EstoqueService {
             throw new IllegalStateException("Estoque insuficiente: disponivel=" + atual + ", solicitado=" + quantidade);
         }
         return atual - quantidade;
+    }
+
+    private EstoqueMovimentacaoResumoDto toMovimentacaoDto(MovimentacaoEstoque movimento) {
+        return new EstoqueMovimentacaoResumoDto(movimento.getId(), movimento.getTipo(),
+                movimento.getEstoqueId(), movimento.getUnidadeId(), movimento.getProdutoId(),
+                movimento.getPedidoId(), movimento.getQuantidade(), movimento.getQuantidadeAnterior(),
+                movimento.getQuantidadePosterior(), movimento.getOrigem(), movimento.getDataHora());
     }
 
     private void registrar(Estoque estoque, TipoMovimentacaoEstoque tipo, int quantidade, Long pedidoId,
