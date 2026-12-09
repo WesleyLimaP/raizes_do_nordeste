@@ -20,6 +20,8 @@ import com.uninter.raiazesdonordeste.pedido.domain.model.Pedido;
 import com.uninter.raiazesdonordeste.pedido.domain.model.StatusPedido;
 import com.uninter.raiazesdonordeste.pedido.domain.repository.PedidoRepository;
 import com.uninter.raiazesdonordeste.pedido.exceptions.PedidoNotFoundException;
+import com.uninter.raiazesdonordeste.estoque.domain.service.EstoqueService;
+import com.uninter.raiazesdonordeste.fidelidade.domain.service.FidelidadeEstornoService;
 import com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -45,13 +47,16 @@ public class PagamentoService {
     private final String checkoutSuccessUrl;
     private final String checkoutCancelUrl;
     private final ApplicationEventPublisher eventPublisher;
+    private final EstoqueService estoqueService;
+    private final FidelidadeEstornoService fidelidadeEstornoService;
 
     public PagamentoService(PagamentoRepository pagamentoRepository, PedidoRepository pedidoRepository,
                             @Value("${stripe.secret-key:}") String stripeSecretKey,
                             @Value("${stripe.webhook-secret:}") String stripeWebhookSecret,
                             @Value("${stripe.checkout.success-url}") String checkoutSuccessUrl,
                             @Value("${stripe.checkout.cancel-url}") String checkoutCancelUrl,
-                            ApplicationEventPublisher eventPublisher) {
+                            ApplicationEventPublisher eventPublisher, EstoqueService estoqueService,
+                            FidelidadeEstornoService fidelidadeEstornoService) {
         this.pagamentoRepository = pagamentoRepository;
         this.pedidoRepository = pedidoRepository;
         this.stripeSecretKey = stripeSecretKey;
@@ -59,6 +64,8 @@ public class PagamentoService {
         this.checkoutSuccessUrl = checkoutSuccessUrl;
         this.checkoutCancelUrl = checkoutCancelUrl;
         this.eventPublisher = eventPublisher;
+        this.estoqueService = estoqueService;
+        this.fidelidadeEstornoService = fidelidadeEstornoService;
     }
 
     @Transactional
@@ -259,6 +266,18 @@ public class PagamentoService {
         pagamentoRepository.save(pagamento);
         auditar("PAGAMENTO_FALHO", "Pagamento",
                 "pagamentoId=" + pagamento.getId() + ", pedidoId=" + pagamento.getPedidoId() + ", motivo=" + motivo);
+    }
+
+    private void estornarPedido(Long pedidoId) {
+        pedidoRepository.findById(pedidoId).ifPresent(pedido -> {
+            if (pedido.getStatus() == StatusPedido.CONFIRMADO
+                    || pedido.getStatus() == StatusPedido.EM_PREPARO
+                    || pedido.getStatus() == StatusPedido.PRONTO
+                    || pedido.getStatus() == StatusPedido.ENTREGUE) {
+                eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.pedido.domain.events.PedidoEstornadoEvent(
+                        pedidoId, "Pagamento reembolsado no Stripe", "STRIPE"));
+            }
+        });
     }
 
     private void confirmarPedido(Long pedidoId) {
