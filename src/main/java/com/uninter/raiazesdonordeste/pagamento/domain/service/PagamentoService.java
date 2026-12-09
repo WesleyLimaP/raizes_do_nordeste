@@ -26,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Service
 public class PagamentoService {
@@ -60,6 +62,9 @@ public class PagamentoService {
                 .orElseThrow(() -> new PedidoNotFoundException("Pedido nao encontrado com id: " + pedidoId));
         List<ItemPedido> items = pedidoRepository.findItemsByPedidoId(pedidoId);
         if (items.isEmpty()) throw new IllegalArgumentException("Pedido nao possui itens para pagamento");
+        if (pedido.getSubtotal() == null || pedido.getValorTotal() == null || pedido.getValorTotal().signum() == 0) {
+            throw new IllegalStateException("Pedido ainda nao possui valor total congelado");
+        }
 
         SessionCreateParams.Builder sessionBuilder = SessionCreateParams.builder()
                 .setMode(SessionCreateParams.Mode.PAYMENT)
@@ -67,20 +72,11 @@ public class PagamentoService {
                 .setSuccessUrl(successUrlWithSessionId())
                 .setCancelUrl(checkoutCancelUrl)
                 .putMetadata("pedido_id", pedido.getId().toString());
-        for (ItemPedido item : items) {
-            long amountInCents = Math.round(item.getPrecoUnitario() * 100);
-            if (amountInCents <= 0 || item.getQuantidade() <= 0) {
-                throw new IllegalArgumentException("Item de pedido possui preco ou quantidade invalida");
-            }
-            SessionCreateParams.LineItem.PriceData.ProductData productData =
-                    SessionCreateParams.LineItem.PriceData.ProductData.builder()
-                            .setName(item.getProduto().getNome()).build();
-            SessionCreateParams.LineItem.PriceData priceData =
-                    SessionCreateParams.LineItem.PriceData.builder().setCurrency("brl")
-                            .setUnitAmount(amountInCents).setProductData(productData).build();
-            sessionBuilder.addLineItem(SessionCreateParams.LineItem.builder()
-                    .setQuantity(item.getQuantidade()).setPriceData(priceData).build());
-        }
+        long amountInCents = pedido.getValorTotal().setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValueExact();
+        if (amountInCents <= 0) throw new IllegalArgumentException("Pedido possui total invalido");
+        SessionCreateParams.LineItem.PriceData.ProductData productData = SessionCreateParams.LineItem.PriceData.ProductData.builder().setName("Pedido " + pedidoId).build();
+        SessionCreateParams.LineItem.PriceData priceData = SessionCreateParams.LineItem.PriceData.builder().setCurrency("brl").setUnitAmount(amountInCents).setProductData(productData).build();
+        sessionBuilder.addLineItem(SessionCreateParams.LineItem.builder().setQuantity(1L).setPriceData(priceData).build());
         try {
             Session session = Session.create(sessionBuilder.build(), RequestOptions.builder()
                     .setApiKey(stripeSecretKey)

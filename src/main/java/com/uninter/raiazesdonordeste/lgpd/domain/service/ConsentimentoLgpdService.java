@@ -36,6 +36,11 @@ public class ConsentimentoLgpdService {
     }
 
     @Transactional(readOnly = true)
+    public boolean possuiConsentimentoMarketing(Long clienteId) {
+        return consentimentoLgpdRepository.existsByClienteIdAndTipoConsentimentoAndRevogadoFalse(clienteId, "MARKETING");
+    }
+
+    @Transactional(readOnly = true)
     public ConsentimentoLgpdMaxDto findById(Long id) {
         return consentimentoLgpdMapper.toModel(getConsentimentoLgpdOrElseThrow(id));
     }

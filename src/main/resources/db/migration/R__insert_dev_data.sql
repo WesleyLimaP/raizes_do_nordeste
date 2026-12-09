@@ -125,21 +125,17 @@ INSERT INTO tb_cliente (nome, cpf, email, data_nascimento) VALUES
 
 -- Contas de Fidelidade
 INSERT INTO tb_conta_fidelidade (cliente_id, pontos_acumulados) VALUES
-((SELECT id FROM tb_cliente WHERE nome = 'João Silva'), 150),
-((SELECT id FROM tb_cliente WHERE nome = 'Maria Santos'), 320),
+((SELECT id FROM tb_cliente WHERE nome = 'João Silva'), 50),
+((SELECT id FROM tb_cliente WHERE nome = 'Maria Santos'), 100),
 ((SELECT id FROM tb_cliente WHERE nome = 'Pedro Oliveira'), 85),
-((SELECT id FROM tb_cliente WHERE nome = 'Ana Costa'), 210),
+((SELECT id FROM tb_cliente WHERE nome = 'Ana Costa'), 100),
 ((SELECT id FROM tb_cliente WHERE nome = 'Carlos Lima'), 95);
 
 -- Movimentos de Pontos
 INSERT INTO tb_movimento_pontos (conta_fidelidade_id, tipo, data_hora, quantidade, origem) VALUES
 ((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'João Silva')), 'CREDITO', '2026-07-01', 50, 'COMPRA'),
-((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'João Silva')), 'CREDITO', '2026-07-10', 100, 'BÔNUS'),
-((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'Maria Santos')), 'CREDITO', '2026-06-15', 200, 'COMPRA'),
-((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'Maria Santos')), 'CREDITO', '2026-07-05', 120, 'BÔNUS'),
 ((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'Pedro Oliveira')), 'CREDITO', '2026-07-12', 85, 'COMPRA'),
-((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'Ana Costa')), 'CREDITO', '2026-06-20', 150, 'COMPRA'),
-((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'Ana Costa')), 'CREDITO', '2026-07-08', 60, 'BÔNUS'),
+((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'Ana Costa')), 'CREDITO', '2026-06-20', 100, 'COMPRA'),
 ((SELECT id FROM tb_conta_fidelidade WHERE cliente_id = (SELECT id FROM tb_cliente WHERE nome = 'Carlos Lima')), 'CREDITO', '2026-07-11', 95, 'COMPRA');
 
 -- Campanhas de Fidelidade

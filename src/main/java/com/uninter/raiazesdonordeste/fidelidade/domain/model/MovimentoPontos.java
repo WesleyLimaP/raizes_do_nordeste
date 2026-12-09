@@ -1,6 +1,8 @@
 package com.uninter.raiazesdonordeste.fidelidade.domain.model;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -17,8 +19,10 @@ public class MovimentoPontos {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Long contaFidelidadeId;
-    private String tipo;
+    @Enumerated(EnumType.STRING)
+    private TipoMovimentoPontos tipo;
     private Date dataHora;
     private Long quantidade;
     private String origem;
+    private Long pedidoId;
 }

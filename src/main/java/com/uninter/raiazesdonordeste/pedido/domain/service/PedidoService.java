@@ -25,6 +25,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.math.BigDecimal;
+import com.uninter.raiazesdonordeste.fidelidade.api.app.ContaFidelidadeFacade;
+import com.uninter.raiazesdonordeste.fidelidade.api.app.dto.share.DescontoFidelidadeDto;
 
 @Service
 public class PedidoService {
@@ -34,14 +37,16 @@ public class PedidoService {
     private final PedidoMapper pedidoMapper;
     private final ItemPedidoMapper itemPedidoMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final ContaFidelidadeFacade contaFidelidadeFacade;
 
-    public PedidoService(PedidoRepository pedidoRepository, CardapioRepository cardapioRepository, ClienteRepository clienteRepository, PedidoMapper pedidoMapper, ItemPedidoMapper itemPedidoMapper, ApplicationEventPublisher eventPublisher) {
+    public PedidoService(PedidoRepository pedidoRepository, CardapioRepository cardapioRepository, ClienteRepository clienteRepository, PedidoMapper pedidoMapper, ItemPedidoMapper itemPedidoMapper, ApplicationEventPublisher eventPublisher, ContaFidelidadeFacade contaFidelidadeFacade) {
         this.pedidoRepository = pedidoRepository;
         this.cardapioRepository = cardapioRepository;
         this.clienteRepository = clienteRepository;
         this.pedidoMapper = pedidoMapper;
         this.itemPedidoMapper = itemPedidoMapper;
         this.eventPublisher = eventPublisher;
+        this.contaFidelidadeFacade = contaFidelidadeFacade;
     }
 
     @Transactional(readOnly = true)
@@ -77,9 +82,20 @@ public class PedidoService {
     @Transactional
     public PedidoMaxDto aguardarPagamento(Long id) {
         Pedido pedido = getPedidoOrElseThrow(id);
+        if (pedido.getSubtotal() == null || pedido.getValorTotal() == null || pedido.getValorTotal().signum() == 0) congelarValores(pedido);
         pedido.setEventPublisher(eventPublisher);
         pedido.aguardarPagamento();
         return pedidoMapper.toModel(pedido);
+    }
+
+    private void congelarValores(Pedido pedido) {
+        BigDecimal subtotal = pedido.getValorTotalCalculado().setScale(2, java.math.RoundingMode.HALF_UP);
+        DescontoFidelidadeDto desconto = contaFidelidadeFacade.calcularDesconto(pedido.getClienteId());
+        BigDecimal valorDesconto = subtotal.multiply(desconto.percentual()).setScale(2, java.math.RoundingMode.HALF_UP);
+        pedido.setSubtotal(subtotal); pedido.setPercentualDesconto(desconto.percentual()); pedido.setValorDesconto(valorDesconto);
+        pedido.setValorTotal(subtotal.subtract(valorDesconto).setScale(2, java.math.RoundingMode.HALF_UP));
+        pedido.setOrigemDesconto(desconto.origem()); pedido.setCampanhaFidelidadeId(desconto.campanhaId());
+        eventPublisher.publishEvent(new com.uninter.raiazesdonordeste.usuario.domain.events.AuditoriaEvent("DESCONTO_FIDELIDADE_APLICADO", "Pedido", "pedidoId=" + pedido.getId() + ", percentual=" + desconto.percentual() + ", origem=" + desconto.origem(), null));
     }
 
     @Transactional

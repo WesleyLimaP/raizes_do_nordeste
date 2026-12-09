@@ -6,6 +6,7 @@ import com.uninter.raiazesdonordeste.fidelidade.domain.service.ContaFidelidadeSe
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
+import com.uninter.raiazesdonordeste.fidelidade.api.app.dto.share.DescontoFidelidadeDto;
 
 @Component
 public class ContaFidelidadeFacadeImpl implements ContaFidelidadeFacade {
@@ -18,5 +19,10 @@ public class ContaFidelidadeFacadeImpl implements ContaFidelidadeFacade {
     @Override
     public Optional<ContaFidelidadeMaxDto> findByClienteId(Long clienteId) {
         return contaFidelidadeService.findByClienteId(clienteId);
+    }
+
+    @Override
+    public DescontoFidelidadeDto calcularDesconto(Long clienteId) {
+        return contaFidelidadeService.calcularDesconto(clienteId);
     }
 }

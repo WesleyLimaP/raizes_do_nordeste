@@ -42,7 +42,7 @@ public class MovimentoPontosService {
     public MovimentoPontosMaxDto update(Long id, MovimentoPontosUpdateDto request) {
         MovimentoPontos movimentoPontos = getMovimentoPontosOrElseThrow(id);
         movimentoPontos.setContaFidelidadeId(request.contaFidelidadeId());
-        movimentoPontos.setTipo(request.tipo());
+        movimentoPontos.setTipo(com.uninter.raiazesdonordeste.fidelidade.domain.model.TipoMovimentoPontos.valueOf(request.tipo()));
         movimentoPontos.setDataHora(request.dataHora());
         movimentoPontos.setQuantidade(request.quantidade());
         movimentoPontos.setOrigem(request.origem());

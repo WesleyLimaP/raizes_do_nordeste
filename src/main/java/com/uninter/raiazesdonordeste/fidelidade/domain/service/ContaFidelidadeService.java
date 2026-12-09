@@ -14,11 +14,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDate;
+import com.uninter.raiazesdonordeste.fidelidade.api.app.dto.share.DescontoFidelidadeDto;
 
 @Service
 public class ContaFidelidadeService {
     @Autowired
     private ContaFidelidadeRepository contaFidelidadeRepository;
+    @Autowired
+    private FidelidadeDomainService fidelidadeDomainService;
     @Autowired
     private ContaFidelidadeMapper contaFidelidadeMapper;
 
@@ -35,6 +39,12 @@ public class ContaFidelidadeService {
     @Transactional(readOnly = true)
     public Optional<ContaFidelidadeMaxDto> findByClienteId(Long clienteId) {
         return contaFidelidadeRepository.findByClienteId(clienteId).map(contaFidelidadeMapper::toModel);
+    }
+
+    @Transactional(readOnly = true)
+    public DescontoFidelidadeDto calcularDesconto(Long clienteId) {
+        long pontos = contaFidelidadeRepository.findByClienteId(clienteId).map(ContaFidelidade::getPontosAcumulados).orElse(0L);
+        return fidelidadeDomainService.calcular(pontos, clienteId, LocalDate.now());
     }
 
     @Transactional

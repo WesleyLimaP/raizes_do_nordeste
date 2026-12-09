@@ -19,4 +19,9 @@ public class ConsentimentoLgpdFacadeImpl implements ConsentimentoLgpdFacade {
     public List<ConsentimentoLgpdResumoDto> findConsentimentosDoCliente(Long clienteId) {
         return consentimentoLgpdService.findByClienteId(clienteId);
     }
+
+    @Override
+    public boolean possuiConsentimentoMarketing(Long clienteId) {
+        return consentimentoLgpdService.possuiConsentimentoMarketing(clienteId);
+    }
 }

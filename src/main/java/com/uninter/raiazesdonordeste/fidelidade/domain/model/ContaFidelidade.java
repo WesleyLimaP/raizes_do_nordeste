@@ -5,6 +5,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.LocalDate;
 import lombok.Data;
 
 @Data
@@ -16,4 +18,7 @@ public class ContaFidelidade {
     private Long id;
     private Long pontosAcumulados;
     private Long clienteId;
+    private LocalDate ultimaCompraEm;
+    @Version
+    private Long version;
 }

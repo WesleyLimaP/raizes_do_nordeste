@@ -6,4 +6,5 @@ import java.util.List;
 
 public interface ConsentimentoLgpdFacade {
     List<ConsentimentoLgpdResumoDto> findConsentimentosDoCliente(Long clienteId);
+    boolean possuiConsentimentoMarketing(Long clienteId);
 }

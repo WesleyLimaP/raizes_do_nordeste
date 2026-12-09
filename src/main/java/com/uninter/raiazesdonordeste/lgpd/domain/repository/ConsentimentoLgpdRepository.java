@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface ConsentimentoLgpdRepository extends JpaRepository<ConsentimentoLgpd, Long> {
     List<ConsentimentoLgpd> findByClienteId(Long clienteId);
+    boolean existsByClienteIdAndTipoConsentimentoAndRevogadoFalse(Long clienteId, String tipoConsentimento);
 }

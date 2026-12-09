@@ -39,6 +39,9 @@ public class PedidoStatusListener {
                 .orElseThrow(() -> new PedidoNotFoundException("Pedido nao encontrado com id: " + pedidoId));
         StatusPedido statusAnterior = pedido.getStatus();
         pedido.alterarStatus(novoStatus);
+        if (novoStatus == StatusPedido.ENTREGUE) {
+            pedido.setDataHoraEntrega(java.time.LocalDateTime.now());
+        }
         pedidoRepository.save(pedido);
 
         if ("MANUAL".equalsIgnoreCase(origem)) {
