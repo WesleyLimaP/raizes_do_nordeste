@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class EstoqueService {
@@ -114,17 +116,18 @@ public class EstoqueService {
         if (pedidoId == null) throw new IllegalArgumentException("pedidoId obrigatorio");
         List<MovimentacaoEstoque> saidas = movimentacaoRepository.findByPedidoIdAndTipo(
                 pedidoId, TipoMovimentacaoEstoque.SAIDA);
-        for (MovimentacaoEstoque saida : saidas) {
-            boolean jaEstornado = !movimentacaoRepository.findByPedidoIdAndTipo(
-                    pedidoId, TipoMovimentacaoEstoque.ESTORNO).stream()
-                    .filter(m -> m.getProdutoId().equals(saida.getProdutoId()))
-                    .toList().isEmpty();
-            if (jaEstornado) continue;
-            Estoque estoque = findForUpdateOrElseThrow(saida.getUnidadeId(), saida.getProdutoId());
+        if (!movimentacaoRepository.findByPedidoIdAndTipo(pedidoId, TipoMovimentacaoEstoque.ESTORNO).isEmpty()) return;
+        Map<String, Integer> quantidadesPorProduto = saidas.stream().collect(Collectors.groupingBy(
+                s -> s.getUnidadeId() + ":" + s.getProdutoId(), Collectors.summingInt(MovimentacaoEstoque::getQuantidade)));
+        for (Map.Entry<String, Integer> entrada : quantidadesPorProduto.entrySet()) {
+            String[] partes = entrada.getKey().split(":");
+            Long unidadeId = Long.valueOf(partes[0]);
+            Long produtoId = Long.valueOf(partes[1]);
+            Estoque estoque = findForUpdateOrElseThrow(unidadeId, produtoId);
             int anterior = estoque.getQuantidadeAtual();
-            int atual = adicionar(anterior, saida.getQuantidade());
+            int atual = adicionar(anterior, entrada.getValue());
             estoque.setQuantidadeAtual(atual);
-            registrar(estoque, TipoMovimentacaoEstoque.ESTORNO, saida.getQuantidade(), pedidoId,
+            registrar(estoque, TipoMovimentacaoEstoque.ESTORNO, entrada.getValue(), pedidoId,
                     "ESTORNO_STRIPE", anterior, atual);
         }
         if (!saidas.isEmpty()) {
@@ -147,7 +150,7 @@ public class EstoqueService {
 
     private Estoque findForUpdateOrElseThrow(Long id) {
         Estoque estoque = findByIdOrElseThrow(id);
-        return estoqueRepository.findById(estoque.getId()).orElseThrow();
+        return estoqueRepository.findForUpdateById(estoque.getId()).orElseThrow();
     }
 
     private Estoque findForUpdateOrElseThrow(Long unidadeId, Long produtoId) {
